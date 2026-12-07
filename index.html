@@ -1397,7 +1397,7 @@ function buildBongs(c){const A=c.A;for(const b of A.bongs||[]){
   const g=new THREE.Group();g.add(ball);const eyeM=new THREE.MeshStandardMaterial({color:0x0a0a0c,metalness:.3,roughness:.2});
   const eyes=new THREE.Group();for(const sx of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.62,16,12),eyeM);e.position.set(sx*1.5,1.1,SR-.25);eyes.add(e)}g.add(eyes);
   g.position.set(b.x,b.L-1.3,b.z);A.group.add(g);cc.position.copy(g.position);A.group.add(cc);
-  let ccT=0;const flock=makeFlock(c,b.x+b.R+10,b.z+5,3,4,(b.x*13|0)>>>0,null);b.flock=flock;
+  let ccT=0;const flock=makeFlock(c,b.x+b.R+10,b.z+5,3,4,(b.x*13|0)>>>0,null);b.flock=flock;for(const q of flock||[])q.g.userData.bong=true;
   c.anim((t,cam,dt)=>{dt=dt||.016;wm.uniforms.uT.value=t;g.position.y=b.L-1.3+Math.sin(t*.6+b.a)*.25;
     const dx=P.x-g.position.x,dz=P.z-g.position.z,want=Math.atan2(dx,dz);let dy=want-eyes.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));eyes.rotation.y+=dy*Math.min(1,dt*.7);
     const dpl=Math.hypot(dx,dz);if(dpl<260){ccT-=dt;if(ccT<=0){ball.visible=false;eyes.visible=false;cc.update(renderer,scene);ball.visible=true;eyes.visible=true;ccT=dpl<60?.5:3}}
@@ -1405,9 +1405,9 @@ function buildBongs(c){const A=c.A;for(const b of A.bongs||[]){
       if(best){best.warn=30;baa(new THREE.Vector3(best.x,A.height(best.x,best.z)+1,best.z),.95)}
       endTalk();sheepSay(BONG_LINES[Math.random()*BONG_LINES.length|0]);if(sheepCardAt)sheepCardAt.t+=5000}})}}
 /* the pull: starts 25 m out, your legs lose power as it strengthens. Sprint hard and you can get away from the edge; dawdle and it has you */
-function bongPull(dt,t,mvX0,mvZ0){const vig=$('bongVig');let kv=0;if(bongDeath||!started||travelling||flying){if(vig)vig.style.opacity='0';return}for(const b of A.bongs||[]){const dx=b.x-P.x,dz=b.z-P.z,d=Math.hypot(dx,dz),outer=b.R+25;if(d>outer)continue;
+function bongPull(dt,t,mvX0,mvZ0){const vig=$('bongVig');let kv=0;if(bongDeath||!started||travelling){if(vig)vig.style.opacity='0';return}for(const b of A.bongs||[]){const dx=b.x-P.x,dz=b.z-P.z,d=Math.hypot(dx,dz),outer=b.R+25;if(d>outer)continue;if(flying&&P.y>b.L+14)continue;
   const k=smooth(outer,b.R*.4,d);kv=k;P.x=mvX0+(P.x-mvX0)*(1-.82*k);P.z=mvZ0+(P.z-mvZ0)*(1-.82*k);const pull=(2+11*k*k)*dt;if(d>1e-3){P.x+=dx/d*pull;P.z+=dz/d*pull}
-  P.yaw+=Math.sin(t*1.3)*k*.004;
+  P.yaw+=Math.sin(t*1.3)*k*.004;if(flying)P.y+=((b.L+1.6)-P.y)*Math.min(1,dt*k*1.2);
   if(k>.25&&Math.random()<dt*2)bubble(.15+k*.3);
   if(d<b.R*.35){bongDeath={b,t0:t,x0:P.x,z0:P.z};bubble(.6);setTimeout(()=>bubble(.5),300);setTimeout(()=>bubble(.4),700)}break}
   if(vig)vig.style.opacity=String(Math.min(.85,kv*kv*1.1))}
@@ -1835,6 +1835,7 @@ function flockStep(dt,t){
   owlStep(dt);
   if(!flock.active){flock.next-=dt;if(flock.next<=0){if(dayHour>6.5&&dayHour<18.3)flockStart();else flock.next=10}return}
   flock.t+=dt;const T=flock.t,E=flock.E,F=flock.F,X=flock.X;
+  if(!flock.lead&&flock.led!==A.id&&T>10&&(A.bongs||[]).length&&!bongDeath&&Math.hypot(flock.centre.x-P.x,flock.centre.z-P.z)<160)birdLead();
   const LD=flock.lead;
   if(LD){const b=LD.b,tx=b.x+Math.sin(T*.4)*24,tz=b.z+Math.cos(T*.4)*24,ty=A.height(b.x,b.z)+18,lp=LD.pos,dx=tx-lp.x,dz=tz-lp.z,dl=Math.hypot(dx,dz),pd=Math.hypot(lp.x-P.x,lp.z-P.z);
     const sp=dl<30?14:pd>90?0:pd>55?5:9;if(dl>.1){lp.x+=dx/dl*Math.min(dl,sp*dt);lp.z+=dz/dl*Math.min(dl,sp*dt)}lp.y+=((dl<30?ty:Math.max(ty,A.height(lp.x,lp.z)+24))-lp.y)*Math.min(1,dt*.8);_fc.copy(lp);
@@ -1904,7 +1905,7 @@ function tryTalk(cx,cy){closePoemCard();const rc=canvas.getBoundingClientRect();
   const mine=orbs.filter(o=>o.A===A),hit=ray.intersectObjects(mine.map(o=>o.ball))[0],sh=A.sheepMeshes?ray.intersectObjects(A.sheepMeshes,true)[0]:null;
   const hs=A.horseMeshes?ray.intersectObjects(A.horseMeshes,true)[0]:null;
   if(hs&&hs.distance<90&&(!hit||hs.distance<hit.distance)&&(!sh||hs.distance<sh.distance)){endTalk();let g=hs.object;while(g.parent&&!A.horseMeshes.includes(g))g=g.parent;horseClicked(g);return}
-  if(sh&&sh.distance<80&&(!hit||sh.distance<hit.distance)){endTalk();let g=sh.object;while(g.parent&&!A.sheepMeshes.includes(g))g=g.parent;sheepClicked(g.position.clone().setY(g.position.y+.8));return}
+  if(sh&&sh.distance<80&&(!hit||sh.distance<hit.distance)){endTalk();let g=sh.object;while(g.parent&&!A.sheepMeshes.includes(g))g=g.parent;if(g.userData.bong){baa(g.position.clone().setY(g.position.y+.8),.9);sheepSay(BONG_LINES[Math.random()*BONG_LINES.length|0]);return}sheepClicked(g.position.clone().setY(g.position.y+.8));return}
   const hitO=hit?mine.find(o=>o.ball===hit.object):null;
   if(hitO&&Math.hypot(P.x-hitO.pos.x,P.z-hitO.pos.z)>hitO.R+60&&!(sh&&sh.distance<80)){endTalk();cooee();sheepSay('The sphere is too far away, get closer.');{const c=$('sheepCard');c.querySelector('.after').textContent='The sphere';c.querySelector('h2').textContent='Hmm.'}return}
   if(!hit||hit.distance>350){if(birdClicked(cx,cy)){sheepHide();birdSpeak()}else{endTalk();sheepHide()}return}
