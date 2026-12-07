@@ -231,6 +231,7 @@ kbd{font:600 11px var(--f-ui);background:#e6d7b8;border:1px solid #c7b18a;border
 </aside>
 
 <div id="padDot" hidden style="position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:rgba(255,248,230,.85);box-shadow:0 0 0 1.5px rgba(60,40,25,.6);z-index:40;pointer-events:none"></div>
+<div id="bongVig" style="position:fixed;inset:0;z-index:35;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(20,34,22,0) 35%,rgba(20,34,22,.55) 70%,rgba(8,14,9,.95) 100%)"></div>
 <div id="deathFade" hidden style="position:fixed;inset:0;z-index:60;pointer-events:none;opacity:0;display:flex;align-items:center;justify-content:center"><p id="deathMsg" style="opacity:0;color:#d9cdb4;font:400 28px Georgia,serif;letter-spacing:.02em;text-align:center">The billabong took you.<br><span style="font-size:17px">Back to the start.</span></p></div>
 <aside id="sheepCard" class="panel" hidden>
   <div class="after">A sheep</div>
@@ -1403,10 +1404,13 @@ function buildBongs(c){const A=c.A;for(const b of A.bongs||[]){
     if(!b.warned&&started&&dpl<b.R+42){b.warned=true;let best=null,bd=1e9;for(const q of b.flock||[]){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;best=q}}
       if(best){best.warn=30;baa(new THREE.Vector3(best.x,A.height(best.x,best.z)+1,best.z),.95)}
       endTalk();sheepSay(BONG_LINES[Math.random()*BONG_LINES.length|0]);if(sheepCardAt)sheepCardAt.t+=5000}})}}
-function bongPull(dt,t,mvX0,mvZ0){if(bongDeath||!started||travelling||flying)return;for(const b of A.bongs||[]){const dx=b.x-P.x,dz=b.z-P.z,d=Math.hypot(dx,dz),outer=b.R+12;if(d>outer)continue;
-  const k=smooth(outer,b.R*.3,d);P.x=mvX0+(P.x-mvX0)*(1-.8*k);P.z=mvZ0+(P.z-mvZ0)*(1-.8*k);const pull=(.8+7*k*k)*dt;if(d>1e-3){P.x+=dx/d*pull;P.z+=dz/d*pull}
+/* the pull: starts 25 m out, your legs lose power as it strengthens. Sprint hard and you can get away from the edge; dawdle and it has you */
+function bongPull(dt,t,mvX0,mvZ0){const vig=$('bongVig');let kv=0;if(bongDeath||!started||travelling||flying){if(vig)vig.style.opacity='0';return}for(const b of A.bongs||[]){const dx=b.x-P.x,dz=b.z-P.z,d=Math.hypot(dx,dz),outer=b.R+25;if(d>outer)continue;
+  const k=smooth(outer,b.R*.4,d);kv=k;P.x=mvX0+(P.x-mvX0)*(1-.82*k);P.z=mvZ0+(P.z-mvZ0)*(1-.82*k);const pull=(2+11*k*k)*dt;if(d>1e-3){P.x+=dx/d*pull;P.z+=dz/d*pull}
+  P.yaw+=Math.sin(t*1.3)*k*.004;
   if(k>.25&&Math.random()<dt*2)bubble(.15+k*.3);
-  if(d<b.R*.35){bongDeath={b,t0:t,x0:P.x,z0:P.z};bubble(.6);setTimeout(()=>bubble(.5),300);setTimeout(()=>bubble(.4),700)}break}}
+  if(d<b.R*.35){bongDeath={b,t0:t,x0:P.x,z0:P.z};bubble(.6);setTimeout(()=>bubble(.5),300);setTimeout(()=>bubble(.4),700)}break}
+  if(vig)vig.style.opacity=String(Math.min(.85,kv*kv*1.1))}
 function bubble(v){const ctx=audio();if(!ctx)return;const t0=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain(),f=200+Math.random()*300;o.type='sine';
   o.frequency.setValueAtTime(f,t0);o.frequency.exponentialRampToValueAtTime(f*2.4,t0+.08);g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v*.25,t0+.01);g.gain.exponentialRampToValueAtTime(.001,t0+.12);
   o.connect(g);g.connect(ctx.destination);o.start(t0);o.stop(t0+.15)}
@@ -2076,7 +2080,7 @@ function siteFound(){const f=$('flash');f.style.background='radial-gradient(circ
   [[784,0],[988,.12],[1175,.24],[1568,.38]].forEach(([fq,d])=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=fq;
     g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.12,t+d+.01);g.gain.exponentialRampToValueAtTime(.0005,t+d+1.6);o.connect(g);g.connect(ctx.destination);o.start(t+d);o.stop(t+d+1.7)})}
 function nearFlock(){return flock.active&&Math.hypot(flock.centre.x-P.x,flock.centre.z-P.z)<70&&Math.abs(flock.centre.y-P.y)<70}
-const BIRD_DARE=["They say if you get too close that thing will get you.","Go on! You scared?","Yeah nah. Don't do it.","Go on, just a little closer!","Nah, don't. It got a sheep last week."];
+const BIRD_DARE=["They say if you get too close that thing will get you.","Go on! You scared?","Yeah nah. Don't do it.","Go on, just a little closer!"];
 function birdSay(text){endTalk();sheepSay(text);const c=$('sheepCard');c.querySelector('.after').textContent='The black cockatoos';c.querySelector('h2').textContent='Screech!';if(sheepCardAt)sheepCardAt.t+=6000;
   flock.speak=4;for(let i=0;i<3;i++)setTimeout(()=>{const bp=flock.birds[(Math.random()*BIRDS)|0].p;cockatooCall(.18,panOf(bp))},i*500)}
 function birdLead(){const bs=A.bongs||[];if(!bs.length||flock.led===A.id)return false;let b=bs[0],bd=1e9;for(const q of bs){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;b=q}}
