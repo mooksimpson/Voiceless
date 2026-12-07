@@ -871,14 +871,14 @@ function makeFlock(c,cx,cz,N,spread,seed,siteId){const A=c.A,r=mulberry32(seed),
     whenModels(()=>{for(const q of sheep){q.rig=cloneModel('sheep');while(q.g.children.length)q.g.remove(q.g.children[0]);q.g.add(q.rig.o)}});
     c.anim((t,cam,dt)=>{dt=dt||.016;for(const q of sheep){
       const dx=P.x-q.x,dz=P.z-q.z,dp=Math.hypot(dx,dz)||1;q.timer-=dt;
-      if(q.warn>0){q.warn-=dt;q.state=dp>6?'walk':'look';q.timer=3;q.tx=P.x-dx/dp*5;q.tz=P.z-dz/dp*5;if(q.warn<=0){q.state='graze';q.timer=2}}
+      if(q.warn>0){q.warn-=dt;q.state=dp>6?'walk':'look';q.timer=3;q.tx=P.x-dx/dp*5;q.tz=P.z-dz/dp*5;if(dp<6.5&&q.warn>4)q.warn=4;if(q.warn<=0){q.state='graze';q.timer=2}}
       else if(dp<9&&started)q.state='flee';
       else if(dp<28&&started&&q.state!=='flee'&&q.state!=='look'&&Math.random()<dt*.5){q.state='look';q.timer=3+Math.random()*4}
       if(q.state==='flee'){q.tx=q.x-dx/dp*6;q.tz=q.z-dz/dp*6;if(dp>16){q.state='graze';q.timer=2+Math.random()*4}}
       if(q.state==='graze'&&q.timer<=0){if(Math.random()<.45){q.state='walk';const a=Math.random()*TAU,d=2+Math.random()*6;
         q.tx=q.x+Math.cos(a)*d;q.tz=q.z+Math.sin(a)*d;q.tx+=(cx-q.tx)*.15;q.tz+=(cz-q.tz)*.15}else q.timer=3+Math.random()*6}
       if(q.state==='look'&&q.timer<=0){q.state='graze';q.timer=2+Math.random()*5}
-      const speed=q.state==='flee'?1.8:q.state==='walk'?(q.warn>0?1.3:.45):0,mx=q.tx-q.x,mz=q.tz-q.z,ml=Math.hypot(mx,mz);let moving=false;
+      const speed=q.state==='flee'?1.8:q.state==='walk'?(q.warn>0?(dp>25?2.6:1.3):.45):0,mx=q.tx-q.x,mz=q.tz-q.z,ml=Math.hypot(mx,mz);let moving=false;
       if(speed&&ml>.2){let dy=Math.atan2(mx,mz)-q.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));q.yaw+=dy*Math.min(1,dt*2.5);
         if(Math.abs(dy)<1){q.x+=Math.sin(q.yaw)*speed*dt;q.z+=Math.cos(q.yaw)*speed*dt;moving=true}}
       else if(q.state==='walk'){q.state='graze';q.timer=4+Math.random()*8}
@@ -1396,13 +1396,13 @@ function buildBongs(c){const A=c.A;for(const b of A.bongs||[]){
   const g=new THREE.Group();g.add(ball);const eyeM=new THREE.MeshStandardMaterial({color:0x0a0a0c,metalness:.3,roughness:.2});
   const eyes=new THREE.Group();for(const sx of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.62,16,12),eyeM);e.position.set(sx*1.5,1.1,SR-.25);eyes.add(e)}g.add(eyes);
   g.position.set(b.x,b.L-1.3,b.z);A.group.add(g);cc.position.copy(g.position);A.group.add(cc);
-  let ccT=0;const flock=makeFlock(c,b.x+b.R+16,b.z+6,3,5,(b.x*13|0)>>>0,null);b.flock=flock;
+  let ccT=0;const flock=makeFlock(c,b.x+b.R+10,b.z+5,3,4,(b.x*13|0)>>>0,null);b.flock=flock;
   c.anim((t,cam,dt)=>{dt=dt||.016;wm.uniforms.uT.value=t;g.position.y=b.L-1.3+Math.sin(t*.6+b.a)*.25;
     const dx=P.x-g.position.x,dz=P.z-g.position.z,want=Math.atan2(dx,dz);let dy=want-eyes.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));eyes.rotation.y+=dy*Math.min(1,dt*.7);
     const dpl=Math.hypot(dx,dz);if(dpl<260){ccT-=dt;if(ccT<=0){ball.visible=false;eyes.visible=false;cc.update(renderer,scene);ball.visible=true;eyes.visible=true;ccT=dpl<60?.5:3}}
     if(!b.warned&&started&&dpl<b.R+42){b.warned=true;let best=null,bd=1e9;for(const q of b.flock||[]){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;best=q}}
-      if(best){best.warn=6;baa(new THREE.Vector3(best.x,A.height(best.x,best.z)+1,best.z),.9)}
-      setTimeout(()=>{if(Math.hypot(P.x-b.x,P.z-b.z)<b.R+80){endTalk();sheepSay(BONG_LINES[Math.random()*BONG_LINES.length|0])}},1800)}})}}
+      if(best){best.warn=30;baa(new THREE.Vector3(best.x,A.height(best.x,best.z)+1,best.z),.95)}
+      endTalk();sheepSay(BONG_LINES[Math.random()*BONG_LINES.length|0]);if(sheepCardAt)sheepCardAt.t+=5000}})}}
 function bongPull(dt,t,mvX0,mvZ0){if(bongDeath||!started||travelling||flying)return;for(const b of A.bongs||[]){const dx=b.x-P.x,dz=b.z-P.z,d=Math.hypot(dx,dz),outer=b.R+12;if(d>outer)continue;
   const k=smooth(outer,b.R*.3,d);P.x=mvX0+(P.x-mvX0)*(1-.8*k);P.z=mvZ0+(P.z-mvZ0)*(1-.8*k);const pull=(.8+7*k*k)*dt;if(d>1e-3){P.x+=dx/d*pull;P.z+=dz/d*pull}
   if(k>.25&&Math.random()<dt*2)bubble(.15+k*.3);
@@ -1668,6 +1668,12 @@ const typing=e=>/INPUT|TEXTAREA/.test((e.target&&e.target.tagName)||'')&&e.targe
 addEventListener('keydown',e=>{if(typing(e))return;if(mapOpen&&!['escape','l'].includes(e.key.toLowerCase()))return;const k=e.key.toLowerCase();
   if(e.target&&e.target.type==='range'&&k.startsWith('arrow'))return;
   keys.add(k);
+  if(k==='enter'){const vis=id=>{const e=$(id);return!!e&&!e.hidden&&getComputedStyle(e).display!=='none'};
+    if(vis('intro')){$('bStart').click();e.preventDefault();return}
+    if(vis('sheepCard')){const g=$('shGo');(g&&!g.hidden?g:$('shStay')).click();e.preventDefault();return}
+    if(vis('talk')){endTalk();e.preventDefault();return}
+    if(vis('card')){$('card').hidden=true;e.preventDefault();return}
+    if(vis('travel')){closeTravel();e.preventDefault();return}}
   if(k==='f')toggleFly();if(k==='n')toggleMusic();if(k==='h'){shadowsOn=!shadowsOn;toast(shadowsOn?'Shadows on':'Shadows off')}if(k==='t')toggleDay();if(k==='p')paintScene();if(k==='e')togglePlace();if(k==='m')toggleTravel();
   if(['1','2','3','4'].includes(k))travel(+k-1);
   if(k==='escape'){closeTravel();endTalk();if(mapOpen)closeMap();if(formOpen)closeForm()}
@@ -1802,7 +1808,7 @@ const flockMesh=(function(){const Pp=[],W=[],C=[],K=[.07,.06,.06],Y=[.86,.69,.22
   g.userData={pos:mk('iPos',3),yaw:mk('iYaw',1),flap:mk('iFlap',1),phase:mk('iPhase',1),pitch:mk('iPitch',1),fy:mk('iFY',1),fr:mk('iFR',1)};g.instanceCount=BIRDS;
   for(let i=0;i<BIRDS;i++)g.userData.phase.array[i]=Math.random()*TAU;
   const m=new THREE.Mesh(g,flockMat);m.frustumCulled=false;m.visible=false;scene.add(m);return m})();
-function flockReset(){$('birdPtr').hidden=true;flock.found=false;flock.active=false;flock.next=30;flockMesh.visible=false;if(typeof flockSound==='function')flockSound(false)}
+function flockReset(){flock.lead=null;$('birdPtr').hidden=true;flock.found=false;flock.active=false;flock.next=30;flockMesh.visible=false;if(typeof flockSound==='function')flockSound(false)}
 function flockStart(){
   const fwd=[-Math.sin(P.yaw),-Math.cos(P.yaw)],ang=Math.atan2(fwd[0],fwd[1])+(Math.random()-.5)*1.2,F=[P.x+Math.sin(ang)*130,P.z+Math.cos(ang)*130];
   const trees=[];for(const k of['gum','redgum','tallgum','stringy','peachgum','iron','dead','box','limbgum','palegum','newengland','messmate','roughapple','riveroak','cypress','streeton']){const it=A.veg&&A.veg[k];if(!it)continue;const sp=SP[k];
@@ -1825,11 +1831,17 @@ function flockStep(dt,t){
   owlStep(dt);
   if(!flock.active){flock.next-=dt;if(flock.next<=0){if(dayHour>6.5&&dayHour<18.3)flockStart();else flock.next=10}return}
   flock.t+=dt;const T=flock.t,E=flock.E,F=flock.F,X=flock.X;
-  if(T<22){const u=T/22,s=u*u*(3-2*u);_fc.lerpVectors(E,F,s);_fc.y+=Math.sin(u*Math.PI)*25}
+  const LD=flock.lead;
+  if(LD){const b=LD.b,tx=b.x+Math.sin(T*.4)*24,tz=b.z+Math.cos(T*.4)*24,ty=A.height(b.x,b.z)+18,lp=LD.pos,dx=tx-lp.x,dz=tz-lp.z,dl=Math.hypot(dx,dz),pd=Math.hypot(lp.x-P.x,lp.z-P.z);
+    const sp=dl<30?14:pd>90?0:pd>55?5:9;if(dl>.1){lp.x+=dx/dl*Math.min(dl,sp*dt);lp.z+=dz/dl*Math.min(dl,sp*dt)}lp.y+=((dl<30?ty:Math.max(ty,A.height(lp.x,lp.z)+24))-lp.y)*Math.min(1,dt*.8);_fc.copy(lp);
+    const near=Math.hypot(P.x-b.x,P.z-b.z);if(!LD.arrived&&near<b.R+70&&dl<40){LD.arrived=true;LD.nextDare=T+1.5}
+    if(LD.arrived&&T>=LD.nextDare&&LD.dare<BIRD_DARE.length){birdSay(BIRD_DARE[LD.dare++]);LD.nextDare=T+6.5}
+    if((LD.arrived&&LD.dare>=BIRD_DARE.length&&T>LD.nextDare+4)||T-LD.t0>240||bongDeath){flock.lead=null;flock.F=new THREE.Vector3(lp.x,lp.y,lp.z);flock.t=Math.max(flock.t,90);for(const q of flock.birds)q.leaveAt=flock.t+2+Math.random()*6}}
+  else if(T<22){const u=T/22,s=u*u*(3-2*u);_fc.lerpVectors(E,F,s);_fc.y+=Math.sin(u*Math.PI)*25}
   else{const a=(T-22)*.35;_fc.set(F.x+Math.sin(a)*38,F.y+6,F.z+Math.cos(a)*38)}
   const ud=flockMesh.geometry.userData;flock.centre.set(0,0,0);let calls=0;
   flock.birds.forEach((b,i)=>{
-    if(b.state==='fly'&&T>b.landAt&&T<b.leaveAt&&flock.perches.length){b.state='land';b.perch=flock.perches[i%flock.perches.length]()}
+    if(b.state==='fly'&&!LD&&T>b.landAt&&T<b.leaveAt&&flock.perches.length){b.state='land';b.perch=flock.perches[i%flock.perches.length]()}
     if((b.state==='perch'||b.state==='land')&&T>b.leaveAt){b.state='leave'}
     if(b.state==='perch'&&Math.random()<dt*.04&&flock.perches.length){b.state='land';b.perch=flock.perches[(Math.random()*flock.perches.length)|0]()}
     let speed=15;
@@ -1852,7 +1864,7 @@ function flockStep(dt,t){
   const dist=flock.centre.distanceTo(camera.position),perched=T>36&&T<84;
   if(AC&&dist<650&&Math.random()<dt*(perched?.25:.6)){const bp=flock.birds[(Math.random()*BIRDS)|0].p,bd=bp.distanceTo(camera.position);cockatooCall(Math.max(0,1-bd/650)*.14,panOf(bp))}
   if(flockSrc){flockSrc.g.gain.setTargetAtTime(Math.pow(Math.max(0,1-dist/700),1.5)*(perched?.08:.7),AC.currentTime,.3);if(flockSrc.pn)flockSrc.pn.pan.setTargetAtTime(panOf(flock.centre)*.85,AC.currentTime,.15)}
-  if(T>120){flock.active=false;flock.next=45;flockMesh.visible=false;flockSound(false);$('birdPtr').hidden=true;if(talkOrb===BIRD_TALK)endTalk();flock.found=false;return}
+  if(T>120&&!LD){flock.active=false;flock.next=45;flockMesh.visible=false;flockSound(false);$('birdPtr').hidden=true;if(talkOrb===BIRD_TALK)endTalk();flock.found=false;return}
   {const bp=$('birdPtr'),dx=flock.centre.x-P.x,dz=flock.centre.z-P.z,dd=Math.hypot(dx,dz);bp.hidden=!started||dd<25;$('bDist').textContent=Math.round(dd)+' m';
     let rel=Math.atan2(-dx,-dz)-P.yaw;rel=Math.atan2(Math.sin(rel),Math.cos(rel));$('bArrow').style.transform=`rotate(${-rel}rad)`}
   if(talkOrb===BIRD_TALK&&flock.speak<=0&&flock.centre.distanceTo(camera.position)>320)endTalk()}
@@ -2064,7 +2076,13 @@ function siteFound(){const f=$('flash');f.style.background='radial-gradient(circ
   [[784,0],[988,.12],[1175,.24],[1568,.38]].forEach(([fq,d])=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=fq;
     g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.12,t+d+.01);g.gain.exponentialRampToValueAtTime(.0005,t+d+1.6);o.connect(g);g.connect(ctx.destination);o.start(t+d);o.stop(t+d+1.7)})}
 function nearFlock(){return flock.active&&Math.hypot(flock.centre.x-P.x,flock.centre.z-P.z)<70&&Math.abs(flock.centre.y-P.y)<70}
-function birdSpeak(){if(talkOrb&&talkOrb!==BIRD_TALK)endTalk();talkOrb=BIRD_TALK;showCard(null);$('talk').hidden=false;$('talk').classList.add('birds');$('tkName').textContent='The black cockatoos';$('tkLog').innerHTML='';
+const BIRD_DARE=["They say if you get too close that thing will get you.","Go on! You scared?","Yeah nah. Don't do it.","Go on, just a little closer!","Nah, don't. It got a sheep last week."];
+function birdSay(text){endTalk();sheepSay(text);const c=$('sheepCard');c.querySelector('.after').textContent='The black cockatoos';c.querySelector('h2').textContent='Screech!';if(sheepCardAt)sheepCardAt.t+=6000;
+  flock.speak=4;for(let i=0;i<3;i++)setTimeout(()=>{const bp=flock.birds[(Math.random()*BIRDS)|0].p;cockatooCall(.18,panOf(bp))},i*500)}
+function birdLead(){const bs=A.bongs||[];if(!bs.length||flock.led===A.id)return false;let b=bs[0],bd=1e9;for(const q of bs){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;b=q}}
+  flock.led=A.id;birdSay('Want to see something scary?');
+  setTimeout(()=>{birdSay('Follow us.');flock.lead={b,pos:flock.centre.clone(),dare:0,nextDare:0,arrived:false,t0:flock.t};for(const q of flock.birds){q.state='fly';q.leaveAt=1e9}},2600);return true}
+function birdSpeak(){if(birdLead())return;if(talkOrb&&talkOrb!==BIRD_TALK)endTalk();talkOrb=BIRD_TALK;showCard(null);$('talk').hidden=false;$('talk').classList.add('birds');$('tkName').textContent='The black cockatoos';$('tkLog').innerHTML='';
   const roost=flock.birds.filter(b=>b.state==='perch').length>BIRDS*.4;
   if(!roost){addLog('orb fly','Fly with us.')}else{addLog('sys',BIRD_POEM.t+' \u00b7 Barcroft Boake');addLog('orb',BIRD_POEM.s[BIRD_POEM.verse%BIRD_POEM.s.length]);BIRD_POEM.verse++}
   flock.speak=5.5;flock.waves=flock.waves||[];flock.nextWave=0;for(let i=0;i<6;i++)setTimeout(()=>{const bp=flock.birds[(Math.random()*BIRDS)|0].p;cockatooCall(.16,panOf(bp))},i*800)}
