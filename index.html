@@ -953,15 +953,17 @@ const HB=['body','neck','head','tail','FLu','FLl','FRu','FRl','HLu','HLl','HRu',
     const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
     /* find each leg from the mesh: centre at the top of the leg and at the knee */
     const legOf=(x,z)=>(z>-.1?(x<0?0:1):(x<0?2:3)),acc=[0,1,2,3].map(()=>({top:[0,0,0],kn:[0,0,0],ft:[0,0,0]}));
-    for(let i=0;i<n;i++){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);if(y>-.04||(Math.abs(x)<.04&&z<-.41))continue;const a=acc[legOf(x,z)];
+    for(let i=0;i<n;i++){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);if(y>-.04||(Math.abs(x)<.035&&z<-.425))continue;const a=acc[legOf(x,z)];
       if(y<-.05&&y>-.1){a.top[0]+=x;a.top[1]+=z;a.top[2]++}if(y<-.17&&y>-.23){a.kn[0]+=x;a.kn[1]+=z;a.kn[2]++}if(y<-.33){a.ft[0]+=x;a.ft[1]+=z;a.ft[2]++}}
     const L=acc.map(a=>({tx:a.top[0]/a.top[2],tz:a.top[1]/a.top[2],kx:a.kn[0]/a.kn[2],kz:a.kn[1]/a.kn[2],fx:a.ft[0]/a.ft[2],fz:a.ft[1]/a.ft[2]}));
     const si=new Uint16Array(n*4),sw=new Float32Array(n*4);
     for(let i=0;i<n;i++){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),w=new Float32Array(12);let body=1;
-      const tail=Math.abs(x)<.045&&z<-.41&&y<.17?sm(.15,.04,y)*sm(-.40,-.45,z):0;
+      const tail=Math.abs(x)<.035&&z<-.425&&y<.17?sm(.15,.04,y)*sm(-.425,-.45,z):0;
       const head=sm(.31,.35,z-.19*y),neck=sm(.24,.33,z+.5*y)*(1-head)*sm(-.03,.05,y);
-      let leg=0,k=-1,low=0;if(y<-.02&&!tail){k=legOf(x,z);const l=L[k],t=Math.min(1,Math.max(0,(-.07-y)/.3)),cx=l.tx+(l.fx-l.tx)*t,cz=l.tz+(l.fz-l.tz)*t;
-        leg=sm(-.025,-.085,y)*sm(.1,.065,Math.hypot(x-cx,z-cz));low=sm(-.175,-.225,y)}
+      let leg=0,k=-1,low=0;if(y<-.02&&!tail){const ax=q=>{const l=L[q];if(y>-.2){const t=Math.min(1,Math.max(0,(-.07-y)/.13));return[l.tx+(l.kx-l.tx)*t,l.tz+(l.kz-l.tz)*t]}
+          const t=Math.min(1,(-.2-y)/.17);return[l.kx+(l.fx-l.kx)*t,l.kz+(l.fz-l.kz)*t]};
+        const pr=z>-.1?[0,1]:[2,3],d=pr.map(q=>{const[cx,cz]=ax(q);return Math.hypot(x-cx,z-cz)});k=d[0]<=d[1]?pr[0]:pr[1];const dk=Math.min(d[0],d[1]);
+        leg=sm(-.025,-.085,y)*(y<-.12?1:sm(.1,.065,dk));low=sm(-.175,-.225,y)}
       w[3]=tail;w[2]=head*(1-tail);w[1]=neck*(1-tail);if(k>=0){w[4+k*2]=leg*(1-low);w[5+k*2]=leg*low}
       let sum=0;for(let q=1;q<12;q++)sum+=w[q];w[0]=Math.max(0,1-sum);
       const ord=[...w.keys()].sort((a,b)=>w[b]-w[a]).slice(0,4);let tot=0;ord.forEach(q=>tot+=w[q]);ord.forEach((q,r)=>{si[i*4+r]=q;sw[i*4+r]=w[q]/(tot||1)})}
@@ -976,8 +978,10 @@ function makeHorse(tint){const B=HORSE.bones,root=new THREE.Group(),at=(par,p)=>
   const mat=new THREE.MeshLambertMaterial({map:HORSE.map,color:c,emissive:c,emissiveMap:HORSE.map,emissiveIntensity:.34,skinning:true});
   const m=new THREE.SkinnedMesh(HORSE.geo,mat);m.add(body);m.updateMatrixWorld(true);m.bind(new THREE.Skeleton(bones));m.frustumCulled=false;
   const o=new THREE.Group();o.add(m);const r={o,mesh:m,b:{body,neck,head,tail,legs}};(HORSE.all||(HORSE.all=[])).push(r);return r}
+const _gr=new THREE.Raycaster(),_down=new THREE.Vector3(0,-1,0);
+function meshGround(A,x,z){if(!A||!A.terrain)return A?A.height(x,z):0;_gr.set(new THREE.Vector3(x,600,z),_down);const h=_gr.intersectObject(A.terrain)[0];return h?h.point.y:A.height(x,z)}
 function horseLife(c,g,rig,o){(c.A.horseMeshes||(c.A.horseMeshes=[])).push(g);const R=Math.random,b=rig.b;
-  let st=o.eat0?'graze':'look',tm=o.t0||6,eat=o.eat0?1:0,wW=0,yaw=g.rotation.y,tYaw=yaw,x=g.position.x,z=g.position.z,gait=0,swish=0,flick=0;const hx=x,hz=z,ph=R()*9;
+  let st=o.eat0?'graze':'look',tm=o.t0||6,eat=o.eat0?1:0,wW=0,yaw=g.rotation.y,tYaw=yaw,x=g.position.x,z=g.position.z,gait=0,swish=0,flick=0;const hx=x,hz=z,ph=R()*9;let gOff=0,gT=0;
   c.anim((t,cam,dt)=>{dt=Math.min(dt||.016,.05);tm-=dt;if(HORSE.force){if(st!==HORSE.force)tYaw=yaw+.8;st=HORSE.force;tm=99}
     if(tm<=0){if(st==='graze'){st=!o.still&&R()<.55?'step':'look';tm=st==='step'?2.5+R()*2.5:3+R()*3;
         if(st==='step'){tYaw=yaw+(R()-.5)*1.3;if(Math.hypot(x-hx,z-hz)>(o.roam||4)*.6)tYaw=Math.atan2(hx-x,hz-z)}}
@@ -985,7 +989,7 @@ function horseLife(c,g,rig,o){(c.A.horseMeshes||(c.A.horseMeshes=[])).push(g);co
     const wantEat=st==='graze'?1:st==='step'?.25:0;eat+=(wantEat-eat)*Math.min(1,dt*.55);
     wW+=((st==='step'?1:0)-wW)*Math.min(1,dt*1.5);
     if(wW>.02){let d=tYaw-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));yaw+=d*Math.min(1,dt*.7);const sp=.75*wW;x+=Math.sin(yaw)*sp*dt;z+=Math.cos(yaw)*sp*dt;gait+=dt*sp/1.6}
-    g.position.set(x,c.height(x,z),z);g.rotation.y=yaw;
+    gT-=dt;if(gT<=0){gT=.5;gOff=meshGround(c.A,x,z)-c.height(x,z)}g.position.set(x,c.height(x,z)+gOff,z);g.rotation.y=yaw;
     const e=eat*eat*(3-2*eat),A=.42*wW;
     /* walk: four-beat, hind leg leads its front leg by a quarter cycle; lower legs fold on the forward swing */
     [[0,.25],[1,.75],[2,0],[3,.5]].forEach(([k,off])=>{const p=(gait+off)*TAU,[u,lo]=b.legs[k],fr=k<2;
@@ -1398,6 +1402,9 @@ const AREAS=[
     for(let i=0;i<8;i++){const[x,z]=LP(24+i*6+r2()*2,35+r2()*3);c.rock(x,z,1.8+r2()*2.5,r2,{sink:.35})}
     const[hx,hz]=LP(30.5,20),hY=Math.atan2(.933*-.45+-.361*-.9,.361*-.45+.933*-.9);const hh=c.place(horse('#7a5a3e',true),hx,hz,hY);hh.scale.setScalar(1.1);
     whenModels(()=>{const rig=makeHorse('#9a6f4c'),g=new THREE.Group();g.add(rig.o);g.position.copy(hh.position);g.rotation.y=hY;g.scale.setScalar(1.1);hh.parent&&hh.parent.remove(hh);A.group.add(g);
+      if(A.water!=null){const dry=(x,z)=>meshGround(A,x,z)>A.water+.35;if(!dry(g.position.x,g.position.z)){let best=null;
+        for(let r=1;r<=16&&!best;r+=1)for(let a=0;a<TAU;a+=.3){const x=g.position.x+Math.cos(a)*r,z=g.position.z+Math.sin(a)*r;if(dry(x,z)&&dry(x+Math.cos(a)*1.2,z+Math.sin(a)*1.2)){best=[x+Math.cos(a)*1.2,z+Math.sin(a)*1.2];break}}
+        if(best){g.position.x=best[0];g.position.z=best[1]}}}
       g.userData.aussie=true;horseLife(c,g,rig,{eat0:true,t0:5,still:true})});
     for(let i=0;i<7;i++){const[x,z]=LP(10+r2()*40,33.5+r2()*3);c.rock(x,z,2+r2()*3,r2,{sink:.4})}
     { const luv=(x,z)=>{const dx=x-150,dz=z-2;return[dx*.933+dz*.361,-dx*.361+dz*.933]};
@@ -2094,8 +2101,11 @@ let sheepGoAct=null;
 function sheepSay(text,go){sheepGoAct=null;$('shGo').textContent='Go';const c=$('sheepCard');c.querySelector('.after').textContent='A sheep';c.querySelector('h2').textContent='Baa.';$('shText').style.whiteSpace='';c.classList.remove('horse');$('shText').textContent=text;$('shGo').hidden=!go;$('shStay').textContent=go?'Not yet':'Thanks';c.hidden=false;
   c.style.animation='none';void c.offsetWidth;c.style.animation='';sheepCardAt={x:P.x,z:P.z,t:performance.now()}}
 let horseVerse=0;
-const HORSE_LINES=['Yeah nah.','We\'re not here to fuck spiders.','Nah yeah.','Have a squiz at the rest of the place.','Go fly with those cockatoos and see what they have to say.'];let horseLine=0;
-function horseClicked(g){if(g&&g.userData.aussie){sheepSay(HORSE_LINES[horseLine++%HORSE_LINES.length]);$('sheepCard').querySelector('.after').textContent='A horse';$('sheepCard').querySelector('h2').textContent='Neigh.';return}const P=POEMS['bailed:coach'];if(!P)return;const st=P.s[horseVerse%P.s.length];horseVerse++;
+const HORSE_LINES=['Yeah nah.','We\'re not here to fuck spiders.','Nah yeah.','Have a squiz at the rest of the place.','Go fly with those cockatoos and see what they have to say.'];let horseLine=0,horseDoneLast='';
+const HORSE_DONE=["We're kinda invasive as well.",'Keep walking buddy.','See ya later.',"Don't know why they call Tomato Sauce 'Dead Horse', not funny to me."];
+function horseClicked(g){if(g&&g.userData.aussie){sheepSay(HORSE_LINES[horseLine++%HORSE_LINES.length]);$('sheepCard').querySelector('.after').textContent='A horse';$('sheepCard').querySelector('h2').textContent='Neigh.';return}const P=POEMS['bailed:coach'];if(!P)return;
+  if(horseVerse>=P.s.length){const L=HORSE_DONE.filter(x=>x!==horseDoneLast),t=L[(Math.random()*L.length)|0];horseDoneLast=t;sheepSay(t);$('sheepCard').querySelector('.after').textContent='A horse';$('sheepCard').querySelector('h2').textContent='Neigh.';return}
+  const st=P.s[horseVerse];horseVerse++;
   sheepSay(st);const c=$('sheepCard');c.querySelector('.after').textContent='A horse recites Barcroft Boake, '+P.t;c.querySelector('h2').textContent='Neigh.';$('shText').style.whiteSpace='pre-line';c.classList.add('horse')}
 function sheepHide(){$('sheepCard').hidden=true;sheepCardAt=null}
 const sheepFactN={};let sheepDoneN=0,sheepLand=0;
