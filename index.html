@@ -301,7 +301,7 @@ kbd{font:600 11px var(--f-ui);background:#e6d7b8;border:1px solid #c7b18a;border
 <div id="joy" hidden><i id="joyKnob"></i></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="lib/fflate.min.js"></script><script src="lib/NURBSUtils.js"></script><script src="lib/NURBSCurve.js"></script><script src="lib/FBXLoader.js"></script><script src="lib/SkeletonUtils.js"></script><script src="lib/BufferGeometryUtils.js"></script><script src="lib/OBJLoader.js"></script><script src="models/coach.obj.js"></script><script src="models/Sheep.fbx.js"></script><script src="models/Horse.fbx.js"></script>
+<script src="lib/fflate.min.js"></script><script src="lib/NURBSUtils.js"></script><script src="lib/NURBSCurve.js"></script><script src="lib/FBXLoader.js"></script><script src="lib/SkeletonUtils.js"></script><script src="lib/BufferGeometryUtils.js"></script><script src="lib/GLTFLoader.js"></script><script src="models/coach.glb.js"></script><script src="models/Sheep.fbx.js"></script><script src="models/Horse.fbx.js"></script>
 <script>
 (function(){
 "use strict";
@@ -906,13 +906,14 @@ function whenModels(f){if(MODELS.sheep&&MODELS.horse)f();else MODELS.wait.push(f
   const buf=k=>{const b=atob(window.FBX_DATA[k]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer};
   try{if(!window.FBX_DATA)return;prep(L.parse(buf('Sheep'),''),'sheep',.9);prep(L.parse(buf('Horse'),''),'horse',2.05);done()}catch(e){console.warn('animal models',e)}})();
 function cloneModel(k){const M=MODELS[k],o=THREE.SkeletonUtils.clone(M.o),bones={};o.traverse(b=>{if(b.isBone)bones[b.name]=b});o.scale.setScalar(M.sc);return{o,bones,M}}
-const COACH={g:null,wait:[]};
+const COACH={g:null,wait:[]},COACH_YAW=0;
 function whenCoach(f){if(COACH.g)f(COACH.g.clone());else COACH.wait.push(f)}
-(function(){if(!THREE.OBJLoader||!window.COACH_OBJ)return;try{const o=new THREE.OBJLoader().parse(window.COACH_OBJ),col={mat19:'#9c3b26',mat8:'#7e2a1e',mat18:'#d9bf84',mat20:'#3b2a1f',mat6:'#c7a874',mat21:'#e8e0cc',mat14:'#9c3b26',mat25:'#8a8f8c'};
-  const box=new THREE.Box3().setFromObject(o),sc=3.3/(box.max.y-box.min.y)/1.0;
-  o.traverse(m=>{if(m.isMesh){const ms=[].concat(m.material).map(x=>{const c=new THREE.Color(col[x.name]||'#8a6a4a');return new THREE.MeshLambertMaterial({color:c,emissive:c.clone().multiplyScalar(.35),side:THREE.DoubleSide})});m.material=ms.length===1?ms[0]:ms}});
-  o.rotation.y=-.471;const lv=new THREE.Group();lv.add(o);lv.rotation.set(.04,0,-.138);lv.updateMatrixWorld(true);const b2=new THREE.Box3().setFromObject(lv);
-  lv.scale.setScalar(sc);lv.position.y=-b2.min.y*sc;const g=new THREE.Group();g.add(lv);COACH.g=g;const w=COACH.wait;COACH.wait=[];w.forEach(f=>f(g.clone()))}catch(e){console.warn('coach',e)}})();
+(function(){if(!THREE.GLTFLoader||!window.COACH_GLB)return;try{const b=atob(window.COACH_GLB),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
+  new THREE.GLTFLoader().parse(u.buffer,'',gl=>{try{const o=gl.scene;
+    o.traverse(m=>{if(m.isMesh){const src=m.material,map=src.map||null;if(map)map.encoding=THREE.LinearEncoding;
+      m.material=new THREE.MeshLambertMaterial({map,color:0xffffff,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.32,side:THREE.DoubleSide})}});
+    o.rotation.y=COACH_YAW;const lv=new THREE.Group();lv.add(o);lv.updateMatrixWorld(true);const bx=new THREE.Box3().setFromObject(lv),sc=3.3/(bx.max.y-bx.min.y);
+    lv.scale.setScalar(sc);lv.position.y=-bx.min.y*sc;const g=new THREE.Group();g.add(lv);COACH.g=g;const w=COACH.wait;COACH.wait=[];w.forEach(f=>f(g.clone()))}catch(e){console.warn('coach',e)}},e=>console.warn('coach',e))}catch(e){console.warn('coach',e)}})();
 const _bq=new THREE.Quaternion();
 /* inside a sphere's head: black space full of stars */
 const starScene=new THREE.Scene();starScene.background=new THREE.Color(0x000000);const starCam=new THREE.PerspectiveCamera(62,1,.1,3000);starCam.rotation.order='YXZ';
@@ -1210,7 +1211,7 @@ const AREAS=[
     fallen(-11,-12,dirYaw(.8,.6),11,10);fallen(-13,5,dirYaw(-.5,.85),7,5);fallen(22,-14,dirYaw(-.6,.8),12,9);fallen(40,12,dirYaw(.5,-.9),10,8);
     /* the coach, pulled up on the road and facing left, with two horses out of the traces grazing in front of it */
     const cp=at(0,8),cy=Math.atan2(BS.rx,BS.rz);
-    whenCoach(g=>{const[x,z]=cp;g.position.set(x,c.height(x,z),z);g.rotation.y=cy;c.A.group.add(g)});c.col(cp[0],cp[1],2.6);
+    whenCoach(g=>{const[x,z]=cp;g.position.set(x,c.height(x,z),z);g.rotation.y=cy;c.A.group.add(g);COACH.placed=g});c.col(cp[0],cp[1],2.6);
     whenModels(()=>{[[-.5,1.5,dirYaw(-.35,1),'#6b3a22'],[1.8,-2.5,dirYaw(.5,-.85),'#b9b2a6']].forEach(([u,w,yaw,col],i)=>{
       const rig=cloneModel('horse'),g=new THREE.Group();g.add(rig.o);
       rig.o.traverse(m=>{if(m.isMesh){const ms=[].concat(m.material).map(x=>{x=x.clone();if(x.color.getHexString()==='6e4024'){x.color.set(col);x.emissive.set(col).multiplyScalar(.42)}return x});m.material=ms.length===1?ms[0]:ms}});
