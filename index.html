@@ -301,7 +301,7 @@ kbd{font:600 11px var(--f-ui);background:#e6d7b8;border:1px solid #c7b18a;border
 <div id="joy" hidden><i id="joyKnob"></i></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="lib/fflate.min.js"></script><script src="lib/NURBSUtils.js"></script><script src="lib/NURBSCurve.js"></script><script src="lib/FBXLoader.js"></script><script src="lib/SkeletonUtils.js"></script><script src="lib/BufferGeometryUtils.js"></script><script src="lib/GLTFLoader.js"></script><script src="models/coach.glb.js"></script><script src="models/Sheep.fbx.js"></script><script src="models/Horse.fbx.js"></script>
+<script src="lib/fflate.min.js"></script><script src="lib/NURBSUtils.js"></script><script src="lib/NURBSCurve.js"></script><script src="lib/FBXLoader.js"></script><script src="lib/SkeletonUtils.js"></script><script src="lib/BufferGeometryUtils.js"></script><script src="lib/GLTFLoader.js"></script><script src="models/coach.glb.js"></script><script src="models/Sheep.fbx.js"></script><script src="models/horse.glb.js"></script>
 <script>
 (function(){
 "use strict";
@@ -904,7 +904,7 @@ function whenModels(f){if(MODELS.sheep&&MODELS.horse)f();else MODELS.wait.push(f
     MODELS[k]={o,sc,rest,axis,clips:o.animations}};
   const done=()=>{if(MODELS.sheep&&MODELS.horse){const w=MODELS.wait;MODELS.wait=[];w.forEach(f=>{try{f()}catch(e){console.warn(e)}})}};
   const buf=k=>{const b=atob(window.FBX_DATA[k]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer};
-  try{if(!window.FBX_DATA)return;prep(L.parse(buf('Sheep'),''),'sheep',.9);prep(L.parse(buf('Horse'),''),'horse',2.05);done()}catch(e){console.warn('animal models',e)}})();
+  try{if(!window.FBX_DATA)return;prep(L.parse(buf('Sheep'),''),'sheep',.9);MODELS.done=done;done()}catch(e){console.warn('animal models',e)}})();
 function cloneModel(k){const M=MODELS[k],o=THREE.SkeletonUtils.clone(M.o),bones={};o.traverse(b=>{if(b.isBone)bones[b.name]=b});o.scale.setScalar(M.sc);return{o,bones,M}}
 const COACH={g:null,wait:[]},COACH_YAW=0;
 function whenCoach(f){if(COACH.g)f(COACH.g.clone());else COACH.wait.push(f)}
@@ -942,20 +942,59 @@ function ambStep(dt){if(!started||travelling||tun.on||inOrb){ambPrev=dayHour;ret
   if(cross(18.15)&&Math.random()<.3)playAmb(SND.kooka,13.4,.4,(Math.random()-.5)*1.2);
   if(h>6.5&&h<18.2){whipT-=dt;if(whipT<=0){whipT=70+Math.random()*150;playAmb(SND.whip,5.2,.32+Math.random()*.2,(Math.random()-.5)*1.4)}}}
 /* a loose horse: grazes, lifts its head to look about, now and then takes a few slow steps. Neck and head are reset to rest every frame so nothing accumulates */
-function horseLife(c,g,rig,o){(c.A.horseMeshes||(c.A.horseMeshes=[])).push(g);const mx=new THREE.AnimationMixer(rig.o),find=n=>rig.M.clips.find(a=>a.name.endsWith('|'+n)),R=Math.random;
-  const idleA=mx.clipAction(find('Idle')),walkA=mx.clipAction(find('WalkSlow')||find('Walk'));idleA.play();idleA.timeScale=.6;walkA.play();walkA.setEffectiveWeight(0);walkA.timeScale=.8;
-  let st=o.eat0?'graze':'look',tm=o.t0||6,eat=o.eat0?1:0,wW=0,yaw=g.rotation.y,tYaw=yaw,x=g.position.x,z=g.position.z;const hx=x,hz=z,ph=R()*9;
-  c.anim((t,cam,dt)=>{dt=Math.min(dt||.016,.05);tm-=dt;
+/* ---------- horses: a static GLB mesh, given a skeleton and skin weights here, then walked and grazed by hand ---------- */
+const HORSE={geo:null,map:null,bones:null};
+const HB=['body','neck','head','tail','FLu','FLl','FRu','FRl','HLu','HLl','HRu','HRl'];
+(function(){if(!THREE.GLTFLoader||!window.HORSE_GLB)return;try{const b=atob(window.HORSE_GLB),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
+  new THREE.GLTFLoader().parse(u.buffer,'',gl=>{try{let mesh=null;gl.scene.updateMatrixWorld(true);gl.scene.traverse(m=>{if(m.isMesh&&!mesh)mesh=m});
+    const geo=mesh.geometry.clone();geo.applyMatrix4(mesh.matrixWorld);geo.computeBoundingBox();const bb=geo.boundingBox,Y0=bb.min.y,SC=2.15/(bb.max.y-bb.min.y);
+    /* landmarks are in the model's own units (horse ~1 long, facing +z); M() maps them into metres with hooves at y=0 */
+    const M=(x,y,z)=>new THREE.Vector3(x*SC,(y-Y0)*SC,z*SC),pos=geo.attributes.position,n=pos.count;
+    const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+    /* find each leg from the mesh: centre at the top of the leg and at the knee */
+    const legOf=(x,z)=>(z>-.1?(x<0?0:1):(x<0?2:3)),acc=[0,1,2,3].map(()=>({top:[0,0,0],kn:[0,0,0],ft:[0,0,0]}));
+    for(let i=0;i<n;i++){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);if(y>-.04||(Math.abs(x)<.04&&z<-.41))continue;const a=acc[legOf(x,z)];
+      if(y<-.05&&y>-.1){a.top[0]+=x;a.top[1]+=z;a.top[2]++}if(y<-.17&&y>-.23){a.kn[0]+=x;a.kn[1]+=z;a.kn[2]++}if(y<-.33){a.ft[0]+=x;a.ft[1]+=z;a.ft[2]++}}
+    const L=acc.map(a=>({tx:a.top[0]/a.top[2],tz:a.top[1]/a.top[2],kx:a.kn[0]/a.kn[2],kz:a.kn[1]/a.kn[2],fx:a.ft[0]/a.ft[2],fz:a.ft[1]/a.ft[2]}));
+    const si=new Uint16Array(n*4),sw=new Float32Array(n*4);
+    for(let i=0;i<n;i++){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),w=new Float32Array(12);let body=1;
+      const tail=Math.abs(x)<.045&&z<-.41&&y<.17?sm(.15,.04,y)*sm(-.40,-.45,z):0;
+      const head=sm(.31,.35,z-.19*y),neck=sm(.24,.33,z+.5*y)*(1-head)*sm(-.03,.05,y);
+      let leg=0,k=-1,low=0;if(y<-.02&&!tail){k=legOf(x,z);const l=L[k],t=Math.min(1,Math.max(0,(-.07-y)/.3)),cx=l.tx+(l.fx-l.tx)*t,cz=l.tz+(l.fz-l.tz)*t;
+        leg=sm(-.025,-.085,y)*sm(.1,.065,Math.hypot(x-cx,z-cz));low=sm(-.175,-.225,y)}
+      w[3]=tail;w[2]=head*(1-tail);w[1]=neck*(1-tail);if(k>=0){w[4+k*2]=leg*(1-low);w[5+k*2]=leg*low}
+      let sum=0;for(let q=1;q<12;q++)sum+=w[q];w[0]=Math.max(0,1-sum);
+      const ord=[...w.keys()].sort((a,b)=>w[b]-w[a]).slice(0,4);let tot=0;ord.forEach(q=>tot+=w[q]);ord.forEach((q,r)=>{si[i*4+r]=q;sw[i*4+r]=w[q]/(tot||1)})}
+    geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));
+    geo.translate(0,-Y0,0);geo.scale(SC,SC,SC);geo.computeBoundingSphere();
+    const kneeY=-.2;HORSE.bones={neckA:Math.atan2(.25,.19),body:M(0,.1,-.08),neck:M(0,.08,.2),head:M(0,.33,.39),tail:M(0,.17,-.47),
+      legs:L.map(l=>({hip:M(l.tx,-.02,l.tz),knee:M(l.kx,kneeY,l.kz)}))};
+    HORSE.geo=geo;HORSE.map=mesh.material.map||null;if(HORSE.map)HORSE.map.encoding=THREE.LinearEncoding;MODELS.horse=true;if(MODELS.done)MODELS.done()}catch(e){console.warn('horse',e)}},e=>console.warn('horse',e))}catch(e){console.warn('horse',e)}})();
+function makeHorse(tint){const B=HORSE.bones,root=new THREE.Group(),at=(par,p)=>{const b=new THREE.Bone();par.add(b);root.updateMatrixWorld(true);b.position.copy(par.isBone?par.worldToLocal(p.clone()):p);return b};
+  const body=at(root,B.body),neck=at(body,B.neck);neck.rotation.x=-B.neckA;const head=at(neck,B.head),tail=at(body,B.tail),legs=B.legs.map(l=>{const u=at(body,l.hip);return[u,at(u,l.knee)]});root.remove(body);
+  const bones=[body,neck,head,tail,...legs.flat()],c=new THREE.Color(tint||'#ffffff');
+  const mat=new THREE.MeshLambertMaterial({map:HORSE.map,color:c,emissive:c,emissiveMap:HORSE.map,emissiveIntensity:.34,skinning:true});
+  const m=new THREE.SkinnedMesh(HORSE.geo,mat);m.add(body);m.updateMatrixWorld(true);m.bind(new THREE.Skeleton(bones));m.frustumCulled=false;
+  const o=new THREE.Group();o.add(m);const r={o,mesh:m,b:{body,neck,head,tail,legs}};(HORSE.all||(HORSE.all=[])).push(r);return r}
+function horseLife(c,g,rig,o){(c.A.horseMeshes||(c.A.horseMeshes=[])).push(g);const R=Math.random,b=rig.b;
+  let st=o.eat0?'graze':'look',tm=o.t0||6,eat=o.eat0?1:0,wW=0,yaw=g.rotation.y,tYaw=yaw,x=g.position.x,z=g.position.z,gait=0,swish=0,flick=0;const hx=x,hz=z,ph=R()*9;
+  c.anim((t,cam,dt)=>{dt=Math.min(dt||.016,.05);tm-=dt;if(HORSE.force){if(st!==HORSE.force)tYaw=yaw+.8;st=HORSE.force;tm=99}
     if(tm<=0){if(st==='graze'){st=!o.still&&R()<.55?'step':'look';tm=st==='step'?2.5+R()*2.5:3+R()*3;
         if(st==='step'){tYaw=yaw+(R()-.5)*1.3;if(Math.hypot(x-hx,z-hz)>(o.roam||4)*.6)tYaw=Math.atan2(hx-x,hz-z)}}
       else{st='graze';tm=9+R()*10}}
-    const wantEat=st==='graze'?1:st==='step'?.35:0;eat+=(wantEat-eat)*Math.min(1,dt*.55);
-    wW+=((st==='step'?1:0)-wW)*Math.min(1,dt*1.2);walkA.setEffectiveWeight(wW);idleA.setEffectiveWeight(1-wW);
-    if(wW>.05){let d=tYaw-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));yaw+=d*Math.min(1,dt*.7);const sp=.6*wW;x+=Math.sin(yaw)*sp*dt;z+=Math.cos(yaw)*sp*dt}
+    const wantEat=st==='graze'?1:st==='step'?.25:0;eat+=(wantEat-eat)*Math.min(1,dt*.55);
+    wW+=((st==='step'?1:0)-wW)*Math.min(1,dt*1.5);
+    if(wW>.02){let d=tYaw-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));yaw+=d*Math.min(1,dt*.7);const sp=.75*wW;x+=Math.sin(yaw)*sp*dt;z+=Math.cos(yaw)*sp*dt;gait+=dt*sp*3.3}
     g.position.set(x,c.height(x,z),z);g.rotation.y=yaw;
-    for(const n of['Neck','Head'])if(rig.bones[n])rig.bones[n].quaternion.copy(rig.M.rest[n]);
-    mx.update(dt);const e=eat*eat*(3-2*eat);
-    bendOn(rig,'Neck',e*1.4+Math.sin(t*.45+ph)*.05);bendOn(rig,'Head',e*.1+(e>.8?Math.sin(t*1.6+ph)*.04:Math.sin(t*.3+ph)*.06))})}
+    const e=eat*eat*(3-2*eat),A=.42*wW;
+    /* walk: four-beat, hind leg leads its front leg by a quarter cycle; lower legs fold on the forward swing */
+    [[0,.25],[1,.75],[2,0],[3,.5]].forEach(([k,off])=>{const p=(gait+off)*TAU,[u,lo]=b.legs[k],fr=k<2;
+      u.rotation.x=-Math.sin(p)*A;lo.rotation.x=Math.max(0,Math.cos(p))*(fr?.85:-.55)*wW*(fr?1:1)});
+    b.body.position.y=HORSE.bones.body.y+Math.abs(Math.sin(gait*TAU*2))*.025*wW;b.body.rotation.z=Math.sin(gait*TAU)*.025*wW;b.body.rotation.x=Math.sin(t*.9+ph)*.006+.05*e;
+    const st2=1+.45*e;b.neck.rotation.x=-HORSE.bones.neckA+e*1.45+Math.sin(t*.45+ph)*.05*(1-e)+Math.sin(gait*TAU*2)*.04*wW;b.neck.rotation.y=Math.sin(t*.23+ph)*.12*(1-e);b.neck.scale.z=st2;
+    b.head.scale.z=1/st2;b.head.rotation.x=-.45*e+(e>.8?Math.sin(t*1.6+ph)*.06:Math.sin(t*.3+ph)*.05);
+    swish-=dt;if(swish<=0){swish=2+R()*6;flick=1}flick=Math.max(0,flick-dt*.8);
+    b.tail.rotation.z=Math.sin(t*1.1+ph)*.08+Math.sin(t*7)*.35*flick;b.tail.rotation.x=.08+Math.sin(t*.7)*.04})}
 function bend(rig,name,a){const b=rig.bones[name];if(!b)return;b.quaternion.copy(rig.M.rest[name]).multiply(_bq.setFromAxisAngle(rig.M.axis[name],a))}
 function bendOn(rig,name,a){const b=rig.bones[name];if(!b)return;b.quaternion.multiply(_bq.setFromAxisAngle(rig.M.axis[name],a))}
 /* walk cycle written on the sheep's own bones: diagonal pairs, knees flex on the forward swing, head down to graze */
@@ -1213,8 +1252,7 @@ const AREAS=[
     const cp=at(0,8),cy=Math.atan2(BS.rx,BS.rz);
     whenCoach(g=>{const[x,z]=cp;g.position.set(x,c.height(x,z),z);g.rotation.y=cy;c.A.group.add(g);COACH.placed=g});c.col(cp[0],cp[1],2.6);
     whenModels(()=>{[[-.5,1.5,dirYaw(-.35,1),'#6b3a22'],[1.8,-2.5,dirYaw(.5,-.85),'#b9b2a6']].forEach(([u,w,yaw,col],i)=>{
-      const rig=cloneModel('horse'),g=new THREE.Group();g.add(rig.o);
-      rig.o.traverse(m=>{if(m.isMesh){const ms=[].concat(m.material).map(x=>{x=x.clone();if(x.color.getHexString()==='6e4024'){x.color.set(col);x.emissive.set(col).multiplyScalar(.42)}return x});m.material=ms.length===1?ms[0]:ms}});
+      const rig=makeHorse(i?'#ffffff':'#8a5a3a'),g=new THREE.Group();g.add(rig.o);
       const[x,z]=at(u,w);g.position.set(x,c.height(x,z),z);g.rotation.y=yaw+Math.PI/2;c.A.group.add(g);
       horseLife(c,g,rig,{eat0:true,t0:7+i*5,roam:3.5})})})}
   { const s=c.site('rock'),r=mulberry32(61);
@@ -1359,7 +1397,7 @@ const AREAS=[
     for(let i=0;i<6;i++){const[x,z]=LP(46+r2()*8,-12+r2()*40);c.plant('wattle',x,z,3+r2()*2,r2)}
     for(let i=0;i<8;i++){const[x,z]=LP(24+i*6+r2()*2,35+r2()*3);c.rock(x,z,1.8+r2()*2.5,r2,{sink:.35})}
     const[hx,hz]=LP(30.5,20),hY=Math.atan2(.933*-.45+-.361*-.9,.361*-.45+.933*-.9);const hh=c.place(horse('#7a5a3e',true),hx,hz,hY);hh.scale.setScalar(1.1);
-    whenModels(()=>{const rig=cloneModel('horse'),g=new THREE.Group();g.add(rig.o);g.position.copy(hh.position);g.rotation.y=hY;g.scale.setScalar(1.1);hh.parent&&hh.parent.remove(hh);A.group.add(g);
+    whenModels(()=>{const rig=makeHorse('#9a6f4c'),g=new THREE.Group();g.add(rig.o);g.position.copy(hh.position);g.rotation.y=hY;g.scale.setScalar(1.1);hh.parent&&hh.parent.remove(hh);A.group.add(g);
       g.userData.aussie=true;horseLife(c,g,rig,{eat0:true,t0:5,still:true})});
     for(let i=0;i<7;i++){const[x,z]=LP(10+r2()*40,33.5+r2()*3);c.rock(x,z,2+r2()*3,r2,{sink:.4})}
     { const luv=(x,z)=>{const dx=x-150,dz=z-2;return[dx*.933+dz*.361,-dx*.361+dz*.933]};
