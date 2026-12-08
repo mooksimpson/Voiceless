@@ -966,7 +966,7 @@ const HB=['body','neck','head','tail','FLu','FLl','FRu','FRl','HLu','HLl','HRu',
       let sum=0;for(let q=1;q<12;q++)sum+=w[q];w[0]=Math.max(0,1-sum);
       const ord=[...w.keys()].sort((a,b)=>w[b]-w[a]).slice(0,4);let tot=0;ord.forEach(q=>tot+=w[q]);ord.forEach((q,r)=>{si[i*4+r]=q;sw[i*4+r]=w[q]/(tot||1)})}
     geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));
-    geo.translate(0,-Y0,0);geo.scale(SC,SC,SC);geo.computeBoundingSphere();
+    geo.translate(0,-Y0,0);geo.scale(SC,SC,SC);geo.computeBoundingSphere();geo.boundingSphere.radius*=1.6;geo.computeBoundingBox();geo.boundingBox.expandByScalar(1.2);
     const kneeY=-.2;HORSE.bones={neckA:Math.atan2(.25,.19),body:M(0,.1,-.08),neck:M(0,.08,.2),head:M(0,.33,.39),tail:M(0,.17,-.47),
       legs:L.map(l=>({hip:M(l.tx,-.02,l.tz),knee:M(l.kx,kneeY,l.kz)}))};
     HORSE.geo=geo;HORSE.map=mesh.material.map||null;if(HORSE.map)HORSE.map.encoding=THREE.LinearEncoding;MODELS.horse=true;if(MODELS.done)MODELS.done()}catch(e){console.warn('horse',e)}},e=>console.warn('horse',e))}catch(e){console.warn('horse',e)}})();
@@ -984,7 +984,7 @@ function horseLife(c,g,rig,o){(c.A.horseMeshes||(c.A.horseMeshes=[])).push(g);co
       else{st='graze';tm=9+R()*10}}
     const wantEat=st==='graze'?1:st==='step'?.25:0;eat+=(wantEat-eat)*Math.min(1,dt*.55);
     wW+=((st==='step'?1:0)-wW)*Math.min(1,dt*1.5);
-    if(wW>.02){let d=tYaw-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));yaw+=d*Math.min(1,dt*.7);const sp=.75*wW;x+=Math.sin(yaw)*sp*dt;z+=Math.cos(yaw)*sp*dt;gait+=dt*sp*3.3}
+    if(wW>.02){let d=tYaw-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));yaw+=d*Math.min(1,dt*.7);const sp=.75*wW;x+=Math.sin(yaw)*sp*dt;z+=Math.cos(yaw)*sp*dt;gait+=dt*sp/1.6}
     g.position.set(x,c.height(x,z),z);g.rotation.y=yaw;
     const e=eat*eat*(3-2*eat),A=.42*wW;
     /* walk: four-beat, hind leg leads its front leg by a quarter cycle; lower legs fold on the forward swing */
