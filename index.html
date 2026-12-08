@@ -39,6 +39,8 @@ body{background:var(--umber);color:var(--umber);font-family:var(--f-ui);
 #progress{font-size:12px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
 #sites{list-style:none;margin:0;padding:0;display:grid;gap:0;max-height:38vh;overflow:auto}
 #sites li{border-top:1px solid rgba(59,42,30,.14)}
+#hud{cursor:pointer}#hud.folded #sites{display:none}#hud.folded{gap:6px}
+#progress::after{content:' \25BE';opacity:.6}#hud:not(.folded) #progress::after{content:' \25B4'}
 .rowbtn{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:baseline;width:100%;background:none;border:0;box-shadow:none;border-radius:0;
   padding:5px 0;font:400 13px var(--f-ui);color:var(--umber);text-align:left;cursor:default}
 .rowbtn:hover{background:none}
@@ -185,7 +187,7 @@ kbd{font:600 11px var(--f-ui);background:#e6d7b8;border:1px solid #c7b18a;border
 
 <canvas id="c" aria-label="Painterly 3D landscapes in the style of the Heidelberg School"></canvas>
 
-<div id="hud" class="panel">
+<div id="hud" class="panel folded" title="Show or hide the checkpoints">
   <div class="eyebrow" id="hudEyebrow">Eaglemont and Box Hill, c. 1889</div>
   <h1 id="hudTitle">Golden Summer</h1>
   <div id="progress">0 of 3 found here</div>
@@ -1746,6 +1748,11 @@ function enterArea(next,pos){setTimeout(()=>TRK('land'),0);
   activeCard=null;$('card').hidden=true;
   $('hudEyebrow').textContent=A.eyebrow;$('hudTitle').textContent=A.name;buildList();
 }
+let compassHold=false,nextDist=0;
+function compassIntro(){const cp=$('compass');compassHold=true;cp.hidden=true;setTimeout(()=>{cp.hidden=false;const g=$('arGoal').getBoundingClientRect(),c=cp.getBoundingClientRect();
+    const dy=(g.bottom+28)-(c.top+c.height/2);compassHold=false;if(!cp.animate)return;
+    cp.animate([{transform:`translate(-50%,${dy}px) scale(1.3)`,opacity:0},{transform:`translate(-50%,${dy}px) scale(1.3)`,opacity:1,offset:.35},{transform:`translate(-50%,${dy}px) scale(1.3)`,opacity:1,offset:.6},{transform:'translate(-50%,0) scale(1)',opacity:1}],
+      {duration:3000,easing:'cubic-bezier(.5,0,.25,1)'})},1300)}
 function showArrive(){const a=$('arrive');$('arAfter').textContent=A.after;$('arName').textContent=A.name;{const left=A.sites.filter(q=>!found.has(A.id+':'+q.id)).length;$('arGoal').textContent=left?'Wander around, find the '+(left===A.sites.length?'three ':left+' remaining ')+'checkpoint'+(left===1?'':'s')+'.':'You\'ve found every checkpoint here. Explore, or travel on.'}a.style.transition='none';a.style.opacity=1;
   void a.offsetWidth;a.style.transition='';clearTimeout(showArrive.t);showArrive.t=setTimeout(()=>a.style.opacity=0,4600)}
 function travel(i,pos){const next=AREAS[i];if(!next||travelling)return;closeTravel();
@@ -1837,7 +1844,7 @@ const TRK=(()=>{const on=location.protocol==='https:'&&!/claude\.(ai|site)|claud
   setInterval(()=>{if(started&&!document.hidden)send('beat')},30000);
   addEventListener('pagehide',()=>send('end',true));document.addEventListener('visibilitychange',()=>{if(document.hidden)send('hide',true)});
   setTimeout(()=>send('open'),1500);return send})();
-$('bStart').onclick=()=>{TRK('start');started=true;audio();loadSounds();musicTo(A.id);$('intro').hidden=true;$('compass').hidden=false;showArrive()};
+$('bStart').onclick=()=>{TRK('start');started=true;audio();loadSounds();musicTo(A.id);$('intro').hidden=true;showArrive();compassIntro()};
 $('bCopy').onclick=()=>{const data=JSON.stringify(stories.map(({id,area,x,z,title,body})=>({id,area,x,z,title,body})),null,2);
   const fallback=()=>{$('jsonOut').value=data;$('jsonPanel').hidden=false;$('jsonOut').select()};
   try{navigator.clipboard.writeText(data).then(()=>toast('Stories copied as JSON'),fallback)}catch(e){fallback()}};
@@ -1854,16 +1861,18 @@ function buildDests(){const box=$('dests');box.innerHTML='';
 function toggleTravel(force){const t=$('travel'),open=typeof force==='boolean'?force:t.hidden;if(open)buildDests();t.hidden=!open;$('bTravel').classList.toggle('on',open)}
 function closeTravel(){toggleTravel(false)}
 
-let tt;function toast(m){const t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>t.style.opacity=0,2400)}
+let tt;function toast(m,ms){const t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>t.style.opacity=0,ms||2400)}
 
 /* ---------- HUD ---------- */
 const key=p=>A.id+':'+p.id;
 function allPoints(){return A.sites.map(s=>({ref:s,name:s.name,x:s.mx!=null?s.mx:(s.tx!=null?s.tx:s.x),z:s.mz!=null?s.mz:(s.tz!=null?s.tz:s.z),r:s.r||5,after:s.after,body:s.body,id:s.id,custom:false}))
   .concat(stories.filter(s=>s.area===A.id).map(s=>({ref:s,name:s.title,x:s.x,z:s.z,r:9,after:'A story pinned by you',body:s.body,id:s.id,custom:true})))}
+function hudFold(f){const h=$('hud');h.classList.toggle('folded',f);clearTimeout(hudFold.t);if(!f)hudFold.t=setTimeout(()=>h.classList.add('folded'),9000)}
+$('hud').addEventListener('click',()=>hudFold(!$('hud').classList.contains('folded')));
 function buildList(){const ol=$('sites');ol.innerHTML='';
   allPoints().forEach(p=>{const li=document.createElement('li');li.dataset.id=p.id;if(p.custom)li.classList.add('custom');
     const b=document.createElement('button');b.type='button';b.className='rowbtn';b.innerHTML='<span class="nm"></span><span class="st"></span>';
-    b.onclick=()=>{if(found.has(key(p))||p.custom)jumpTo(p)};li.appendChild(b);ol.appendChild(li)});
+    b.onclick=e=>{e.stopPropagation();if(found.has(key(p))||p.custom){jumpTo(p);hudFold(true)}};li.appendChild(b);ol.appendChild(li)});
   $('bCopy').hidden=stories.length===0;updateList()}
 function updateList(){let nf=0;
   allPoints().forEach(p=>{const li=$('sites').querySelector(`[data-id="${p.id}"]`);if(!li)return;const f=found.has(key(p));if(f&&!p.custom)nf++;
@@ -1926,7 +1935,7 @@ const _fc=new THREE.Vector3(),_ft=new THREE.Vector3();
 function flockStep(dt,t){
   if(!started||travelling)return;
   owlStep(dt);
-  if(!flock.active){flock.next-=dt;if(flock.next<=0){if(dayHour>6.5&&dayHour<18.3)flockStart();else flock.next=10}return}
+  if(!flock.active){if(!flewBirds&&started&&guideT<150)return;flock.next-=dt;if(flock.next<=0){if(dayHour>6.5&&dayHour<18.3)flockStart();else flock.next=10}return}
   flock.t+=dt;const T=flock.t,E=flock.E,F=flock.F,X=flock.X;
   if(!flock.lead&&flock.led!==A.id&&T>10&&(A.bongs||[]).length&&!bongDeath&&Math.hypot(flock.centre.x-P.x,flock.centre.z-P.z)<160)birdLead();
   else if(!flying&&flock.askedFly!==A.id&&T>14&&!flock.lead&&$('sheepCard').hidden&&nearFlock())birdFlyAsk();
@@ -2106,10 +2115,11 @@ let sheepGoAct=null;
 function sheepSay(text,go){sheepGoAct=null;$('shGo').textContent='Go';const c=$('sheepCard');c.querySelector('.after').textContent='A sheep';c.querySelector('h2').textContent='Baa.';$('shText').style.whiteSpace='';c.classList.remove('horse');$('shText').textContent=text;$('shGo').hidden=!go;$('shStay').textContent=go?'Not yet':'Thanks';c.hidden=false;
   c.style.animation='none';void c.offsetWidth;c.style.animation='';sheepCardAt={x:P.x,z:P.z,t:performance.now()}}
 let horseVerse=0;
-const HORSE_LINES=['Yeah nah.','We\'re not here to fuck spiders.','Nah yeah.','Have a squiz at the rest of the place.','Go fly with those cockatoos and see what they have to say.'];let horseLine=0,horseDoneLast='';
+const HORSE_LINES=['Yeah nah.','We\'re not here to fuck spiders.','Nah yeah.','Have a squiz at the rest of the place.','Go fly with those cockatoos and see what they have to say.'];let horseLine=0,horseDoneLast=0;
 const HORSE_DONE=["We're kinda invasive as well.",'Keep walking buddy.','See ya later.',"Don't know why they call Tomato Sauce 'Dead Horse', not funny to me."];
-function horseClicked(g){if(g&&g.userData.aussie){sheepSay(HORSE_LINES[horseLine++%HORSE_LINES.length]);$('sheepCard').querySelector('.after').textContent='A horse';$('sheepCard').querySelector('h2').textContent='Neigh.';return}const P=POEMS['bailed:coach'];if(!P)return;
-  if(horseVerse>=P.s.length){const L=HORSE_DONE.filter(x=>x!==horseDoneLast),t=L[(Math.random()*L.length)|0];horseDoneLast=t;sheepSay(t);$('sheepCard').querySelector('.after').textContent='A horse';$('sheepCard').querySelector('h2').textContent='Neigh.';return}
+function neighOnly(){sheepSay('');$('sheepCard').querySelector('.after').textContent='A horse';$('sheepCard').querySelector('h2').textContent='Neigh.'}
+function horseClicked(g){if(g&&g.userData.aussie){if(horseLine>=HORSE_LINES.length){neighOnly();return}sheepSay(HORSE_LINES[horseLine++]);$('sheepCard').querySelector('.after').textContent='A horse';$('sheepCard').querySelector('h2').textContent='Neigh.';return}const P=POEMS['bailed:coach'];if(!P)return;
+  if(horseVerse>=P.s.length){if(horseDoneLast>=HORSE_DONE.length){neighOnly();return}const t=HORSE_DONE[horseDoneLast++];sheepSay(t);$('sheepCard').querySelector('.after').textContent='A horse';$('sheepCard').querySelector('h2').textContent='Neigh.';return}
   const st=P.s[horseVerse];horseVerse++;
   sheepSay(st);const c=$('sheepCard');c.querySelector('.after').textContent='A horse recites Barcroft Boake, '+P.t;c.querySelector('h2').textContent='Neigh.';$('shText').style.whiteSpace='pre-line';c.classList.add('horse')}
 function sheepHide(){$('sheepCard').hidden=true;sheepCardAt=null}
@@ -2129,14 +2139,23 @@ function guideNext(){
   if(!GUIDE.sheep&&!GUIDE.tSheep&&guideT>9)return['tSheep',"G'day. "+clickW()+" on us sheep any time and we'll give you a hint."];
   if(!found.size&&!GUIDE.tCheck&&guideT>32)return['tCheck','To finish each painting, find its three checkpoints. Look for the flags, and follow the arrow at the top of the screen.'];
   if(!GUIDE.orb&&!GUIDE.tOrb&&(found.size||guideT>75))return['tOrb','See those giant mirror balls floating about? Walk up and '+clickW().toLowerCase()+' on one. They talk.'];
-  if(!flewBirds&&!GUIDE.tBirds&&(GUIDE.orb||guideT>140)&&(found.size||guideT>140))return['tBirds',flyW()+" to fly, then go and find the black cockatoos. They're up to something."];
+  if(!flewBirds&&!GUIDE.tBirds&&guideT>175&&(GUIDE.orb||guideT>220))return['tBirds',flyW()+" to fly, then go and find the black cockatoos. They're up to something."];
   return null}
-function guideSay(text,pos){endTalk();baa(pos,.9);sheepSay(text);guideCool=40}
+function guideSay(text,pos){endTalk();baa(pos,.9);sheepSay(text);guideCool=Math.max(guideCool,40)}
+const REM={};let lastFoundN=0,lastFoundT=0,longWalk=0;
+function guideRemind(){if(guideT<240||guideT-lastFoundT<0)return null;
+  if(!GUIDE.orb&&!REM.orb)return['orb',"Haven't had a yarn with a sphere yet? "+clickW()+" on one when you're close. They're worth a listen."];
+  if(!flewBirds&&flock.active&&!REM.birds)return['birds','The black cockatoos are about, if you fancy a fly.'];
+  if(!GUIDE.sheep&&!REM.sheep)return['sheep','We sheep know a thing or two. '+clickW()+' on one of us whenever.'];
+  if(guideT-lastFoundT>200&&!REM.check&&!A.sites.every(q=>found.has(A.id+':'+q.id)))return['check','Three checkpoints and you\'re off to the next painting. Follow the arrow at the top.'];
+  return null}
 function guideStep(dt){if(!started||travelling||tun.on||inOrb||bongDeath)return;guideT+=dt;guideCool-=dt;
+  if(found.size!==lastFoundN){lastFoundN=found.size;lastFoundT=guideT}
+  if(!coarse&&!pad.on&&!GUIDE.run&&!flying){if(keys.has('shift'))guideMark('run');else if(nextDist>220&&keys.has('w')){longWalk+=dt;if(longWalk>5){guideMark('run');toast('Long way to go? Hold Shift to run.',5000)}}}
   if(guideCool>0||!$('sheepCard').hidden||!$('talk').hidden||(A.allSheep||[]).some(q=>q.guide))return;
-  const n=guideNext();if(!n)return;
+  let n=guideNext(),rem=false;if(!n){n=guideRemind();if(!n)return;REM[n[0]]=1;rem=true}
   let best=null,bd=150;for(const q of A.allSheep||[]){if(q.g.userData.bong)continue;const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;best=q}}
-  GUIDE[n[0]]=1;guideSave();guideCool=40;
+  if(!rem){GUIDE[n[0]]=1;guideSave()}guideCool=rem?150:40;
   if(best&&!(flying&&P.y-A.height(P.x,P.z)>12)){best.guide=n[1];best.warn=Math.min(25,6+bd/1.8);baa(new THREE.Vector3(best.x,A.height(best.x,best.z)+.8,best.z),.95)}
   else guideSay(n[1],null)}
 function allDoneSay(){if(found.size>=TOTAL&&!flewBirds){sheepSay("You've found every checkpoint. One more thing: click on the black cockatoos, press F and go fly with them.");return}if(found.size>=TOTAL){$('shText').textContent='';sheepSay("You've completed the checkpoints. Feel free just to wander around and make paintings. Maybe send one to a friend.")}else{sheepSay("Let's go to the next painting. Ready to go?",true);$('sheepCard').querySelector('h2').textContent='Baaa.'}}
@@ -2448,7 +2467,7 @@ function frameBody(){
     if(!talkOrb)showCard(near&&near.custom?near:null)}
   if(sheepCardAt&&(Math.hypot(P.x-sheepCardAt.x,P.z-sheepCardAt.z)>25||performance.now()-sheepCardAt.t>20000))sheepHide();
   if(started){const cp=$('compass');
-    if(target){cp.hidden=false;$('cDist').textContent=Math.round(tb)+' m';
+    nextDist=target?tb:0;if(target){if(!compassHold)cp.hidden=false;$('cDist').textContent=Math.round(tb)+' m';
       let rel=Math.atan2(-(target.x-P.x),-(target.z-P.z))-P.yaw;rel=Math.atan2(Math.sin(rel),Math.cos(rel));$('arrow').style.transform=`rotate(${-rel}rad)`}
     else cp.hidden=true}
   listT+=dt;if(listT>.5){listT=0;updateList()}
