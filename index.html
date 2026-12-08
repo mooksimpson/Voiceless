@@ -156,6 +156,7 @@ kbd{font:600 11px var(--f-ui);background:#e6d7b8;border:1px solid #c7b18a;border
 #arrive{position:fixed;left:50%;top:21%;transform:translateX(-50%);width:min(680px, calc(100vw - 32px));text-align:center;pointer-events:none;
   transition:opacity .9s ease;color:#fbf3e1;text-shadow:0 2px 16px rgba(40,25,10,.6), 0 0 2px rgba(40,25,10,.5)}
 #arrive .after{font-family:var(--f-caps);letter-spacing:.1em;font-size:15px}
+#arrive p{margin:12px 0 0;font-size:17px;text-shadow:0 1px 6px rgba(255,248,230,.9)}
 #arrive h2{margin:6px 0 0;font-family:var(--f-display);font-weight:400;font-size:clamp(36px, 7vw, 66px);line-height:1;text-wrap:balance}
 
 #toast{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top, 0px));transform:translateX(-50%);
@@ -249,12 +250,13 @@ kbd{font:600 11px var(--f-ui);background:#e6d7b8;border:1px solid #c7b18a;border
 <section id="intro" class="panel">
   <div class="eyebrow">Plein air country, 1886 to 1904</div>
   <h2>Golden Summer</h2>
-  <p>Four painted places to walk through: Streeton's paddocks, the forest road in Roberts' Bailed Up, McCubbin's bush selection from The Pioneer, and the granite pool in In a Corner on the Macintyre. Each has three sites to find, and enormous mirrored things drifting about. Talk to the spheres and the sheep, and fly with the cockatoos. Find all three sites in each painting and get transported to the next land.</p>
+  <p><b>Wander around and find the checkpoints.</b> Each painting has three, marked with flags. Find all three and you move on to the next painting: Streeton's paddocks, Roberts' Bailed Up, McCubbin's The Pioneer and the granite pool In a Corner on the Macintyre.</p>
+  <p>On the way, talk to the sheep and the giant mirror spheres (click on them), and fly with the black cockatoos. The sheep will help you out if you get stuck.</p>
   <ul>
     <li><kbd>F</kbd> or the Fly button to fly: walk the way you look · <kbd>Space</kbd> climb · <kbd>Z</kbd> sink</li>
     <li>Drag or arrow keys to look · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk · <kbd>Shift</kbd> to hurry</li>
     <li><kbd>M</kbd> or <kbd>1</kbd>–<kbd>4</kbd> to travel · click a found site in the list to jump to it</li>
-    <li>Find the three flags with sheep · click a sheep for a hint · click a sphere to hear its poem · <kbd>L</kbd> or Map to edit the layout</li>
+    <li>Follow the arrow at the top of the screen to the next checkpoint · click a sheep for a hint · click a sphere to hear its poem</li>
     <li><kbd>H</kbd> shadows · <kbd>N</kbd> music · <kbd>T</kbd> hold the light · <kbd>P</kbd> paint the scene</li>
     <li>On a phone: left thumb walks, right thumb looks</li>
   </ul>
@@ -295,7 +297,7 @@ kbd{font:600 11px var(--f-ui);background:#e6d7b8;border:1px solid #c7b18a;border
 <div id="flash" style="position:fixed;inset:0;background:#fffaf0;opacity:0;pointer-events:none"></div>
 <div id="tunFade" style="position:fixed;inset:0;background:#f3e8d0;opacity:0;pointer-events:none"></div>
 <div id="veil"><span id="veilText">Packing up the easel</span></div>
-<div id="arrive" style="opacity:0"><div class="after" id="arAfter"></div><h2 id="arName"></h2></div>
+<div id="arrive" style="opacity:0"><div class="after" id="arAfter"></div><h2 id="arName"></h2><p id="arGoal"></p></div>
 <div id="errBadge" hidden style="position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);max-width:calc(100vw - 28px);background:#7a2418;color:#fbf3e1;font:500 12px/1.4 var(--f-ui);padding:7px 12px;border-radius:3px;z-index:40;-webkit-user-select:text;user-select:text"></div>
 <div id="toast" style="opacity:0"></div>
 <div id="joy" hidden><i id="joyKnob"></i></div>
@@ -872,17 +874,20 @@ function makeFlock(c,cx,cz,N,spread,seed,siteId){const A=c.A,r=mulberry32(seed),
       g.scale.setScalar(sc);const sh=new THREE.Mesh(sheepShadowGeo,sheepShadowMat);sh.rotation.x=-Math.PI/2;sh.scale.setScalar(sc);
       const a=r()*TAU,d=Math.sqrt(r())*spread,x=cx+fz*Math.cos(a)*d+fx*Math.sin(a)*d*.6,z=cz-fx*Math.cos(a)*d+fz*Math.sin(a)*d*.6;
       A.group.add(g);A.group.add(sh);(A.sheepMeshes||(A.sheepMeshes=[])).push(g);g.userData.site=siteId;sheep.push({g,head,sh,x,z,yaw:r()*TAU,tx:x,tz:z,state:'graze',timer:r()*6,graze:1,phase:r()*10,wph:r()*6,wamt:0})}
+    (A.allSheep||(A.allSheep=[])).push(...sheep);
     whenModels(()=>{for(const q of sheep){q.rig=cloneModel('sheep');while(q.g.children.length)q.g.remove(q.g.children[0]);q.g.add(q.rig.o)}});
     c.anim((t,cam,dt)=>{dt=dt||.016;for(const q of sheep){
       const dx=P.x-q.x,dz=P.z-q.z,dp=Math.hypot(dx,dz)||1;q.timer-=dt;
-      if(q.warn>0){q.warn-=dt;q.state=dp>6?'walk':'look';q.timer=3;q.tx=P.x-dx/dp*5;q.tz=P.z-dz/dp*5;if(dp<6.5&&q.warn>4)q.warn=4;if(q.warn<=0){q.state='graze';q.timer=2}}
+      if(q.warn>0){q.warn-=dt;q.state=dp>6?'walk':'look';q.timer=3;q.tx=P.x-dx/dp*5;q.tz=P.z-dz/dp*5;if(dp<6.5&&q.warn>4)q.warn=4;
+        if(q.guide&&(dp<7.5||q.warn<=0)){const tx=q.guide;q.guide=null;guideSay(tx,new THREE.Vector3(q.x,A.height(q.x,q.z)+.8,q.z))}
+        if(q.warn<=0){q.state='graze';q.timer=2}}
       else if(dp<9&&started)q.state='flee';
       else if(dp<28&&started&&q.state!=='flee'&&q.state!=='look'&&Math.random()<dt*.5){q.state='look';q.timer=3+Math.random()*4}
       if(q.state==='flee'){q.tx=q.x-dx/dp*6;q.tz=q.z-dz/dp*6;if(dp>16){q.state='graze';q.timer=2+Math.random()*4}}
       if(q.state==='graze'&&q.timer<=0){if(Math.random()<.45){q.state='walk';const a=Math.random()*TAU,d=2+Math.random()*6;
         q.tx=q.x+Math.cos(a)*d;q.tz=q.z+Math.sin(a)*d;q.tx+=(cx-q.tx)*.15;q.tz+=(cz-q.tz)*.15}else q.timer=3+Math.random()*6}
       if(q.state==='look'&&q.timer<=0){q.state='graze';q.timer=2+Math.random()*5}
-      const speed=q.state==='flee'?1.8:q.state==='walk'?(q.warn>0?(dp>25?2.6:1.3):.45):0,mx=q.tx-q.x,mz=q.tz-q.z,ml=Math.hypot(mx,mz);let moving=false;
+      const speed=q.state==='flee'?1.8:q.state==='walk'?(q.warn>0?(dp>25?2.6:q.guide?2:1.3):.45):0,mx=q.tx-q.x,mz=q.tz-q.z,ml=Math.hypot(mx,mz);let moving=false;
       if(speed&&ml>.2){let dy=Math.atan2(mx,mz)-q.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));q.yaw+=dy*Math.min(1,dt*2.5);
         if(Math.abs(dy)<1){q.x+=Math.sin(q.yaw)*speed*dt;q.z+=Math.cos(q.yaw)*speed*dt;moving=true}}
       else if(q.state==='walk'){q.state='graze';q.timer=4+Math.random()*8}
@@ -1741,8 +1746,8 @@ function enterArea(next,pos){setTimeout(()=>TRK('land'),0);
   activeCard=null;$('card').hidden=true;
   $('hudEyebrow').textContent=A.eyebrow;$('hudTitle').textContent=A.name;buildList();
 }
-function showArrive(){const a=$('arrive');$('arAfter').textContent=A.after;$('arName').textContent=A.name;a.style.transition='none';a.style.opacity=1;
-  void a.offsetWidth;a.style.transition='';clearTimeout(showArrive.t);showArrive.t=setTimeout(()=>a.style.opacity=0,2600)}
+function showArrive(){const a=$('arrive');$('arAfter').textContent=A.after;$('arName').textContent=A.name;{const left=A.sites.filter(q=>!found.has(A.id+':'+q.id)).length;$('arGoal').textContent=left?'Wander around, find the '+(left===A.sites.length?'three ':left+' remaining ')+'checkpoint'+(left===1?'':'s')+'.':'You\'ve found every checkpoint here. Explore, or travel on.'}a.style.transition='none';a.style.opacity=1;
+  void a.offsetWidth;a.style.transition='';clearTimeout(showArrive.t);showArrive.t=setTimeout(()=>a.style.opacity=0,4600)}
 function travel(i,pos){const next=AREAS[i];if(!next||travelling)return;closeTravel();
   if(!pos&&next!==A&&started){goNextLand(next);return}
   if(next===A&&!pos)return;
@@ -1832,7 +1837,7 @@ const TRK=(()=>{const on=location.protocol==='https:'&&!/claude\.(ai|site)|claud
   setInterval(()=>{if(started&&!document.hidden)send('beat')},30000);
   addEventListener('pagehide',()=>send('end',true));document.addEventListener('visibilitychange',()=>{if(document.hidden)send('hide',true)});
   setTimeout(()=>send('open'),1500);return send})();
-$('bStart').onclick=()=>{TRK('start');started=true;audio();loadSounds();musicTo(A.id);$('intro').hidden=true;$('compass').hidden=false};
+$('bStart').onclick=()=>{TRK('start');started=true;audio();loadSounds();musicTo(A.id);$('intro').hidden=true;$('compass').hidden=false;showArrive()};
 $('bCopy').onclick=()=>{const data=JSON.stringify(stories.map(({id,area,x,z,title,body})=>({id,area,x,z,title,body})),null,2);
   const fallback=()=>{$('jsonOut').value=data;$('jsonPanel').hidden=false;$('jsonOut').select()};
   try{navigator.clipboard.writeText(data).then(()=>toast('Stories copied as JSON'),fallback)}catch(e){fallback()}};
@@ -1995,11 +2000,11 @@ function tryTalk(cx,cy){closePoemCard();const rc=canvas.getBoundingClientRect();
   const mine=orbs.filter(o=>o.A===A),hit=ray.intersectObjects(mine.map(o=>o.ball))[0],sh=A.sheepMeshes?ray.intersectObjects(A.sheepMeshes,true)[0]:null;
   const hs=A.horseMeshes?ray.intersectObjects(A.horseMeshes,true)[0]:null;
   if(hs&&hs.distance<90&&(!hit||hs.distance<hit.distance)&&(!sh||hs.distance<sh.distance)){endTalk();let g=hs.object;while(g.parent&&!A.horseMeshes.includes(g))g=g.parent;horseClicked(g);return}
-  if(sh&&sh.distance<80&&(!hit||sh.distance<hit.distance)){endTalk();let g=sh.object;while(g.parent&&!A.sheepMeshes.includes(g))g=g.parent;if(g.userData.bong){baa(g.position.clone().setY(g.position.y+.8),.9);sheepSay(BONG_LINES[Math.random()*BONG_LINES.length|0]);return}sheepClicked(g.position.clone().setY(g.position.y+.8));return}
+  if(sh&&sh.distance<80&&(!hit||sh.distance<hit.distance)){endTalk();let g=sh.object;while(g.parent&&!A.sheepMeshes.includes(g))g=g.parent;if(g.userData.bong){guideMark('sheep');baa(g.position.clone().setY(g.position.y+.8),.9);sheepSay(BONG_LINES[Math.random()*BONG_LINES.length|0]);return}sheepClicked(g.position.clone().setY(g.position.y+.8));return}
   const hitO=hit?mine.find(o=>o.ball===hit.object):null;
   if(hitO&&Math.hypot(P.x-hitO.pos.x,P.z-hitO.pos.z)>hitO.R+60&&!(sh&&sh.distance<80)){endTalk();cooee();sheepSay('The sphere is too far away, get closer.');{const c=$('sheepCard');c.querySelector('.after').textContent='The sphere';c.querySelector('h2').textContent='Hmm.'}return}
   if(!hit||hit.distance>350){if(birdClicked(cx,cy)){sheepHide();birdSpeak()}else{endTalk();sheepHide()}return}
-  sheepHide();
+  sheepHide();guideMark('orb');
   startTalk(mine.find(o=>o.ball===hit.object))}
 function addLog(kind,text){const d=document.createElement('div');d.className=kind;d.textContent=text;const L=$('tkLog');L.appendChild(d);L.scrollTop=L.scrollHeight}
 const SND={};let sndLoading=false;
@@ -2089,7 +2094,7 @@ $('talk').addEventListener('click',endTalk);
 const BAAS=[[.5,1.75],[2.75,4],[5.75,7.1],[9.25,10.75],[11,12.5],[12.75,14.6],[16,18.1],[18.5,20],[20.5,23.4],[26.25,27.4],[28.75,30],[35,36],[36.75,37.9],[39.25,42.2],[43,44.4],[45.9,47.2],[50.25,51.6],[52.75,54.1],[55.9,57.3]];
 function baa(pos,vol){if(!SND.sheep)return;const b=BAAS[(Math.random()*BAAS.length)|0],d=pos?pos.distanceTo(camera.position):5;
   playClip(SND.sheep,{offset:b[0],dur:b[1]-b[0],rate:.88+Math.random()*.26,vol:(vol||.7)*Math.max(.15,1-d/120),pan:pos?panOf(pos)*.8:0})}
-const SHEEP_TIPS=["Click on the spheres to hear them speak.","Find the next location. Follow the arrow at the top of the screen.","Make a painting. Frame up a view you like and press P, or Paint scene.","Click on the black cockatoos when they settle in the trees.","Click on those cockatoos, press F and go fly with them."];
+const SHEEP_TIPS=["Find the three checkpoints in each painting to move on. Follow the arrow at the top of the screen.","Click on the spheres to hear them speak.","Make a painting. Frame up a view you like and press P, or Paint scene.","Click on the black cockatoos when they settle in the trees.","Click on those cockatoos, press F and go fly with them."];
 const SHEEP_FACTS={
  summer:["Breath in the air. Breath out time.","Find your own way in the landscape.","The sheep know much, but not enough to help themselves."],
  bailed:["The horse's sweat attracts the flies.","The trees are happy that the silence has returned","The mirror allows us to look behind ourselves.","The bush breathes with you.","Heat."],
@@ -2109,12 +2114,31 @@ function horseClicked(g){if(g&&g.userData.aussie){sheepSay(HORSE_LINES[horseLine
   sheepSay(st);const c=$('sheepCard');c.querySelector('.after').textContent='A horse recites Barcroft Boake, '+P.t;c.querySelector('h2').textContent='Neigh.';$('shText').style.whiteSpace='pre-line';c.classList.add('horse')}
 function sheepHide(){$('sheepCard').hidden=true;sheepCardAt=null}
 const sheepFactN={};let sheepDoneN=0,sheepLand=0;
-function sheepClicked(pos){baa(pos,.9);if(A.sites.every(q=>found.has(A.id+':'+q.id))&&!((sheepFactN[A.id]||0)<(SHEEP_FACTS[A.id]||[]).length)){allDoneSay();return}
+function sheepClicked(pos){guideMark('sheep');baa(pos,.9);if(A.sites.every(q=>found.has(A.id+':'+q.id))&&!((sheepFactN[A.id]||0)<(SHEEP_FACTS[A.id]||[]).length)){allDoneSay();return}
   const facts=SHEEP_FACTS[A.id]||[],fn=sheepFactN[A.id]||0,tipLeft=sheepTip<SHEEP_TIPS.length;sheepLand++;
   if(tipLeft&&(sheepLand%2===1||fn>=facts.length)){sheepSay(SHEEP_TIPS[sheepTip]);sheepTip++}
   else if(fn<facts.length){sheepSay(facts[fn]);sheepFactN[A.id]=fn+1}
   else sheepSay(SHEEP_DONE[sheepDoneN++%2])}
 $('shGo').onclick=e=>{e.stopPropagation();sheepHide();const f=sheepGoAct;sheepGoAct=null;if(f)f();else goNextLand()};$('shStay').onclick=e=>{e.stopPropagation();sheepHide()};$('sheepCard').onclick=sheepHide;
+/* ---------- first-time help: a sheep wanders over with the next thing worth knowing, once each, never while you're busy ---------- */
+const GUIDE=(()=>{let g={};try{g=JSON.parse(localStorage.getItem('gs-guide')||'{}')}catch(e){}return g})();let guideT=0,guideCool=0;
+function guideSave(){try{localStorage.setItem('gs-guide',JSON.stringify(GUIDE))}catch(e){}}
+function guideMark(k){if(!GUIDE[k]){GUIDE[k]=1;guideSave()}}
+const coarse=matchMedia('(pointer:coarse)').matches,clickW=()=>coarse?'Tap':'Click',flyW=()=>pad.on?'Press Y':coarse?'Tap Fly':'Press F';
+function guideNext(){
+  if(!GUIDE.sheep&&!GUIDE.tSheep&&guideT>9)return['tSheep',"G'day. "+clickW()+" on us sheep any time and we'll give you a hint."];
+  if(!found.size&&!GUIDE.tCheck&&guideT>32)return['tCheck','To finish each painting, find its three checkpoints. Look for the flags, and follow the arrow at the top of the screen.'];
+  if(!GUIDE.orb&&!GUIDE.tOrb&&(found.size||guideT>75))return['tOrb','See those giant mirror balls floating about? Walk up and '+clickW().toLowerCase()+' on one. They talk.'];
+  if(!flewBirds&&!GUIDE.tBirds&&(GUIDE.orb||guideT>140)&&(found.size||guideT>140))return['tBirds',flyW()+" to fly, then go and find the black cockatoos. They're up to something."];
+  return null}
+function guideSay(text,pos){endTalk();baa(pos,.9);sheepSay(text);guideCool=40}
+function guideStep(dt){if(!started||travelling||tun.on||inOrb||bongDeath)return;guideT+=dt;guideCool-=dt;
+  if(guideCool>0||!$('sheepCard').hidden||!$('talk').hidden||(A.allSheep||[]).some(q=>q.guide))return;
+  const n=guideNext();if(!n)return;
+  let best=null,bd=150;for(const q of A.allSheep||[]){if(q.g.userData.bong)continue;const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;best=q}}
+  GUIDE[n[0]]=1;guideSave();guideCool=40;
+  if(best&&!(flying&&P.y-A.height(P.x,P.z)>12)){best.guide=n[1];best.warn=Math.min(25,6+bd/1.8);baa(new THREE.Vector3(best.x,A.height(best.x,best.z)+.8,best.z),.95)}
+  else guideSay(n[1],null)}
 function allDoneSay(){if(found.size>=TOTAL&&!flewBirds){sheepSay("You've found every checkpoint. One more thing: click on the black cockatoos, press F and go fly with them.");return}if(found.size>=TOTAL){$('shText').textContent='';sheepSay("You've completed the checkpoints. Feel free just to wander around and make paintings. Maybe send one to a friend.")}else{sheepSay("Let's go to the next painting. Ready to go?",true);$('sheepCard').querySelector('h2').textContent='Baaa.'}}
 
 /* ================= a whole day in ten minutes ================= */
@@ -2135,7 +2159,7 @@ function clockText(h){const hh=Math.floor(h)%24,mm=Math.floor((h-Math.floor(h))*
 let lightAcc=0,flewBirds=false,flewAcc=0;try{flewBirds=localStorage.getItem('gs-flew-birds')==='1'}catch(e){}
 function checkFlew(dt){if(flewBirds||!flying)return;flewAcc+=dt;if(flewAcc<.5)return;flewAcc=0;if(!flock||!flock.birds)return;
   for(const b of flock.birds){if(b.state!=='perch'&&Math.hypot(b.p.x-P.x,b.p.y-camera.position.y,b.p.z-P.z)<45){flewBirds=true;try{localStorage.setItem('gs-flew-birds','1')}catch(e){}TRK('birds');break}}}
-function dayStep(dt){checkFlew(dt);ambStep(dt);if(!dayFrozen&&started&&!travelling)dayHour=(dayHour+dt*24/600)%24;
+function dayStep(dt){checkFlew(dt);ambStep(dt);guideStep(dt);if(!dayFrozen&&started&&!travelling)dayHour=(dayHour+dt*24/600)%24;
   if(keys.has('[')||keys.has(']')){dayHour=(dayHour+(keys.has(']')?1:-1)*dt*3+24)%24}
   lightAcc+=dt;if(lightAcc<.1)return;lightAcc=0;applyLight(dayLight(dayHour));
   $('bLight').firstChild.nodeValue=(dayFrozen?'Light held: ':'Time: ')+clockText(dayHour)}
