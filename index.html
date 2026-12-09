@@ -100,7 +100,7 @@ button.primary{background:var(--lid);color:var(--cream);font-size:15px;padding:1
 #tkLog .you::before{content:"You: ";font-family:var(--f-ui);font-size:12px;color:var(--ink-soft)}
 #tkLog .orb{font-style:italic;color:#8a7f72;white-space:pre-line}
 #tkLog .orb.new{color:#3d4e66}
-#talk.birds{background:#0e0c0b;border-color:#0e0c0b;color:#f5f1ea}#talk.birds .after,#talk.birds .tkHint,#talk.birds #tkLog .sys{color:#bfb6a8}#talk.birds #tkLog .orb{color:#fff}
+#talk.birds{background:#0e0c0b;border-color:#0e0c0b;color:#e8c46a}#talk.birds .after,#talk.birds .tkHint,#talk.birds #tkLog .sys{color:#b8913f}#talk.birds #tkLog .orb{color:#f0cf74}
 #talk.birds .tkHint{border-top-color:rgba(255,255,255,.18)}#talk.birds #tkLog .orb.fly{font-size:1.9em;font-style:normal;text-align:center;padding:10px 0;letter-spacing:.02em}#talk.birds #tkLog .orb.fly::before{content:''}
 #tkLog .orb.new::before{content:''}
 #tkLog .orb::before{content:"\266A  ";font-style:normal}
@@ -133,6 +133,8 @@ button.primary{background:var(--lid);color:var(--cream);font-size:15px;padding:1
 #talk-input{flex:1;min-width:0;font:16px/1.3 var(--f-display);color:var(--umber);background:#fffaf0;border:1px solid #c7b18a;border-radius:2px;padding:8px 10px;-webkit-user-select:text;user-select:text}
 #sheepCard{position:fixed;left:50%;bottom:calc(14vh + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);width:min(440px, calc(100vw - 28px));padding:14px 18px 16px;display:grid;gap:6px;animation:rise .35s ease-out;cursor:pointer}
 #sheepCard .after{font-family:var(--f-caps);font-size:13px;letter-spacing:.06em;color:#7a5320}#sheepCard h2{margin:0;font-family:var(--f-display);font-weight:400;font-size:30px;line-height:1}
+#sheepCard.birds{background:#0e0c0b;border-color:#0e0c0b;color:#e8c46a}#sheepCard.birds .after{color:#b8913f}#sheepCard.birds h2,#sheepCard.birds p{color:#f0cf74}
+#sheepCard.birds button{background:transparent;color:#f0cf74;border-color:#c9a24a}#sheepCard.birds button.primary{background:#d9b25a;color:#0e0c0b;border-color:#d9b25a}
 #sheepCard p{margin:2px 0 0;font-family:var(--f-display);font-size:20px;line-height:1.3}#sheepCard .row{display:flex;gap:8px;margin-top:6px}
 #card .row{display:flex;gap:8px;margin-top:8px}
 
@@ -884,7 +886,7 @@ function makeFlock(c,cx,cz,N,spread,seed,siteId){const A=c.A,r=mulberry32(seed),
       A.group.add(g);A.group.add(sh);(A.sheepMeshes||(A.sheepMeshes=[])).push(g);g.userData.site=siteId;sheep.push({g,head,sh,x,z,yaw:r()*TAU,tx:x,tz:z,state:'graze',timer:r()*6,graze:1,phase:r()*10,wph:r()*6,wamt:0})}
     (A.allSheep||(A.allSheep=[])).push(...sheep);
     whenModels(()=>{for(const q of sheep){q.rig=cloneModel('sheep');while(q.g.children.length)q.g.remove(q.g.children[0]);q.g.add(q.rig.o)}});
-    c.anim((t,cam,dt)=>{dt=dt||.016;for(const q of sheep){
+    c.anim((t,cam,dt)=>{dt=dt||.016;for(const q of sheep){if(q.taken)continue;
       const dx=P.x-q.x,dz=P.z-q.z,dp=Math.hypot(dx,dz)||1;q.timer-=dt;
       if(q.warn>0){q.warn-=dt;q.state=dp>6?'walk':'look';q.timer=3;q.tx=P.x-dx/dp*5;q.tz=P.z-dz/dp*5;if(dp<6.5&&q.warn>4)q.warn=4;
         if(q.danceWait&&(dp<7.5||q.warn<=0)){q.danceWait=false;q.dance=6.5;q.warn=0}
@@ -1493,20 +1495,44 @@ function buildBongs(c){const A=c.A;for(const b of A.bongs||[]){
   const wm=bongWater(),disc=new THREE.Mesh(new THREE.CircleGeometry(b.R*1.25,48),wm);disc.rotation.x=-Math.PI/2;disc.position.set(b.x,b.L,b.z);A.group.add(disc);
   const glow=new THREE.Mesh(new THREE.CircleGeometry(b.R*1.7,48),new THREE.MeshBasicMaterial({map:bongGlowTex(),color:0x66ffaa,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));
   glow.rotation.x=-Math.PI/2;glow.position.set(b.x,b.L+.1,b.z);glow.renderOrder=3;A.group.add(glow);
+  /* a glowing mist dome sitting on the water */
+  const mistM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uO:{value:0},uT:{value:0}},
+    vertexShader:`varying vec3 vN,vV;varying float vY;void main(){vY=position.y;vN=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`,
+    fragmentShader:`uniform float uO,uT;varying vec3 vN,vV;varying float vY;void main(){float f=clamp(dot(normalize(vN),normalize(vV)),0.,1.);float a=pow(f,1.6)*(1.-smoothstep(.0,1.,vY))*(.8+.2*sin(uT*.5+vY*5.));
+      gl_FragColor=vec4(vec3(.42,1.,.68)*a*uO,1.);}`});
+  const mist=new THREE.Mesh(new THREE.SphereGeometry(1,32,14,0,TAU,0,Math.PI/2),mistM);mist.scale.set(b.R*1.3,b.R*.95,b.R*1.3);mist.position.set(b.x,b.L+.05,b.z);mist.renderOrder=4;A.group.add(mist);
+  b.nextVictim=25+Math.random()*25;b.victim=null;
   const SR=4.6,crt=new THREE.WebGLCubeRenderTarget(128,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter}),cc=new THREE.CubeCamera(.5,1500,crt);
   const ball=new THREE.Mesh(new THREE.SphereGeometry(SR,40,28),new THREE.MeshStandardMaterial({color:0xdde3e6,metalness:1,roughness:.06,envMap:crt.texture}));
   const g=new THREE.Group();g.add(ball);const eyeM=new THREE.MeshStandardMaterial({color:0x0a0a0c,metalness:.3,roughness:.2});
   const eyes=new THREE.Group();for(const sx of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.62,16,12),eyeM);e.position.set(sx*1.5,1.1,SR-.25);eyes.add(e)}g.add(eyes);
   g.position.set(b.x,b.L-1.3,b.z);A.group.add(g);cc.position.copy(g.position);A.group.add(cc);
   let ccT=0;const flock=makeFlock(c,b.x+b.R+10,b.z+5,3,4,(b.x*13|0)>>>0,null);b.flock=flock;for(const q of flock||[])q.g.userData.bong=true;
-  c.anim((t,cam,dt)=>{dt=dt||.016;wm.uniforms.uT.value=t;{const el=Math.sin((dayHour-6)/12*Math.PI),nk=smooth(.12,-.14,el);wm.uniforms.uNight.value=nk;glow.material.opacity=.1+nk*(.75+.12*Math.sin(t*.8+b.a));}g.position.y=b.L-1.3+Math.sin(t*.6+b.a)*.25;
+  c.anim((t,cam,dt)=>{dt=dt||.016;wm.uniforms.uT.value=t;{const el=Math.sin((dayHour-6)/12*Math.PI),nk=smooth(.12,-.14,el);wm.uniforms.uNight.value=nk;glow.material.opacity=.1+nk*(.75+.12*Math.sin(t*.8+b.a));mistM.uniforms.uO.value=.14+nk*.9;mistM.uniforms.uT.value=t;}
+    bongVictim(b,t,dt);g.position.y=b.L-1.3+Math.sin(t*.6+b.a)*.25;
     const dx=P.x-g.position.x,dz=P.z-g.position.z,want=Math.atan2(dx,dz);let dy=want-eyes.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));eyes.rotation.y+=dy*Math.min(1,dt*.7);
     const dpl=Math.hypot(dx,dz);if(dpl<260){ccT-=dt;if(ccT<=0){ball.visible=false;eyes.visible=false;cc.update(renderer,scene);ball.visible=true;eyes.visible=true;ccT=dpl<60?.5:3}}
-    if(!b.warned&&started&&dpl<b.R+42){b.warned=true;guideMark('bong');let best=null,bd=1e9;for(const q of b.flock||[]){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;best=q}}
+    if(!b.warned&&started&&dpl<b.R+58){b.warned=true;guideMark('bong');let best=null,bd=1e9;for(const q of b.flock||[]){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;best=q}}
       if(best){best.warn=30;baa(new THREE.Vector3(best.x,A.height(best.x,best.z)+1,best.z),.95)}
       endTalk();sheepSay(BONG_LINES[Math.random()*BONG_LINES.length|0]);if(sheepCardAt)sheepCardAt.t+=5000}})}}
+/* now and then a sheep strays too close and the billabong has it */
+function bongVictim(b,t,dt){const dpl=Math.hypot(P.x-b.x,P.z-b.z);let V=b.victim;
+  if(!V){if(!started||dpl>200||bongDeath)return;b.nextVictim-=dt;if(b.nextVictim>0)return;
+    const pool=(b.flock||[]).filter(q=>!q.taken&&!(q.warn>0));if(!pool.length){b.nextVictim=20;return}const q=pool[(Math.random()*pool.length)|0];
+    const a=Math.atan2(q.x-b.x,q.z-b.z)+(Math.random()-.5)*.6;V=b.victim={q,ph:'stroll',tx:b.x+Math.sin(a)*(b.R+16),tz:b.z+Math.cos(a)*(b.R+16),t0:t,wph:0,baaT:0};q.taken=true;return}
+  const q=V.q,dx=b.x-q.x,dz=b.z-q.z,d=Math.hypot(dx,dz)||1;let mvx=0,mvz=0,sp=0,face=q.yaw;
+  if(V.ph==='stroll'){const ex=V.tx-q.x,ez=V.tz-q.z,el=Math.hypot(ex,ez);if(el<.6||d<b.R+20){V.ph='pull';V.baaT=0}else{sp=.7;mvx=ex/el;mvz=ez/el;face=Math.atan2(ex,ez)}}
+  if(V.ph==='pull'){const k=smooth(b.R+40,b.R*.4,d);sp=.6+5*k*k;mvx=dx/d;mvz=dz/d;face=Math.atan2(-dx,-dz);V.baaT-=dt;
+    if(V.baaT<=0){V.baaT=.7+Math.random()*.6;baa(q.g.position,1)}if(d<b.R*.45){V.ph='sink';V.s0=t;bubble(.4)}}
+  if(V.ph==='sink'){const u=(t-V.s0)/2.6;if(Math.random()<dt*3)bubble(.25);q.g.position.y=Math.max(A.height(q.x,q.z),b.L-.2)-u*2.2;q.g.rotation.z=Math.sin(t*9)*.3*(1-u);
+    if(u>=1){q.g.visible=false;q.sh.visible=false;V.ph='gone';V.back=t+40+Math.random()*30}return}
+  if(V.ph==='gone'){if(t<V.back)return;const a=Math.random()*TAU,r=b.R+28+Math.random()*12;q.x=b.x+Math.sin(a)*r;q.z=b.z+Math.cos(a)*r;q.tx=q.x;q.tz=q.z;q.g.visible=true;q.sh.visible=true;q.g.rotation.z=0;
+    q.state='graze';q.timer=3;q.taken=false;b.victim=null;b.nextVictim=60+Math.random()*60;return}
+  q.yaw+=Math.atan2(Math.sin(face-q.yaw),Math.cos(face-q.yaw))*Math.min(1,dt*3);q.x+=mvx*sp*dt;q.z+=mvz*sp*dt;
+  const y=Math.max(A.height(q.x,q.z),V.ph==='pull'?b.L-.2:-1e9);q.g.position.set(q.x,y,q.z);q.g.rotation.y=q.yaw;q.sh.position.set(q.x,y+.05,q.z);
+  V.wph+=dt*(V.ph==='pull'?16:6.5);if(q.rig)poseSheep(q.rig,V.wph,1,0,t);else q.head.rotation.x=-.3}
 /* the pull: starts 25 m out, your legs lose power as it strengthens. Sprint hard and you can get away from the edge; dawdle and it has you */
-function bongPull(dt,t,mvX0,mvZ0){const vig=$('bongVig');let kv=0;if(bongDeath||!started||travelling){if(vig)vig.style.opacity='0';return}for(const b of A.bongs||[]){const dx=b.x-P.x,dz=b.z-P.z,d=Math.hypot(dx,dz),outer=b.R+25;if(d>outer)continue;if(flying&&P.y>b.L+14)continue;
+function bongPull(dt,t,mvX0,mvZ0){const vig=$('bongVig');let kv=0;if(bongDeath||!started||travelling){if(vig)vig.style.opacity='0';return}for(const b of A.bongs||[]){const dx=b.x-P.x,dz=b.z-P.z,d=Math.hypot(dx,dz),outer=b.R+40;if(d>outer)continue;if(flying&&P.y>b.L+14)continue;
   const k=smooth(outer,b.R*.4,d);kv=k;P.x=mvX0+(P.x-mvX0)*(1-.82*k);P.z=mvZ0+(P.z-mvZ0)*(1-.82*k);const pull=(2+11*k*k)*dt;if(d>1e-3){P.x+=dx/d*pull;P.z+=dz/d*pull}
   P.yaw+=Math.sin(t*1.3)*k*.004;if(flying)P.y+=((b.L+1.6)-P.y)*Math.min(1,dt*k*1.2);
   if(k>.25&&Math.random()<dt*2)bubble(.15+k*.3);
@@ -1992,9 +2018,9 @@ function flockStep(dt,t){
   flock.waves=(flock.waves||[]).filter(w=>T-w.t0<6);
   if(flock.speak>0)flock.speak-=dt;
   flock.centre.multiplyScalar(1/BIRDS);for(const k in ud)ud[k].needsUpdate=true;
-  const dist=flock.centre.distanceTo(camera.position),perched=T>36&&T<84;
-  if(AC&&dist<650&&Math.random()<dt*(perched?.25:.6)){const bp=flock.birds[(Math.random()*BIRDS)|0].p,bd=bp.distanceTo(camera.position);cockatooCall(Math.max(0,1-bd/650)*.14,panOf(bp))}
-  if(flockSrc){flockSrc.g.gain.setTargetAtTime(Math.pow(Math.max(0,1-dist/700),1.5)*(perched?.08:.7),AC.currentTime,.3);if(flockSrc.pn)flockSrc.pn.pan.setTargetAtTime(panOf(flock.centre)*.85,AC.currentTime,.15)}
+  const dist=flock.centre.distanceTo(camera.position),perched=T>36&&T<84,hush=dayHour<6.2||dayHour>18.6;
+  if(AC&&!hush&&dist<650&&Math.random()<dt*(perched?.25:.6)){const bp=flock.birds[(Math.random()*BIRDS)|0].p,bd=bp.distanceTo(camera.position);cockatooCall(Math.max(0,1-bd/650)*.14,panOf(bp))}
+  if(flockSrc){flockSrc.g.gain.setTargetAtTime(hush?0:Math.pow(Math.max(0,1-dist/700),1.5)*(perched?.08:.7),AC.currentTime,.3);if(flockSrc.pn)flockSrc.pn.pan.setTargetAtTime(panOf(flock.centre)*.85,AC.currentTime,.15)}
   if(T>120&&!LD){flock.active=false;flock.next=45;flockMesh.visible=false;flockSound(false);$('birdPtr').hidden=true;if(talkOrb===BIRD_TALK)endTalk();flock.found=false;return}
   {const bp=$('birdPtr'),dx=flock.centre.x-P.x,dz=flock.centre.z-P.z,dd=Math.hypot(dx,dz);bp.hidden=!started||dd<25;$('bDist').textContent=Math.round(dd)+' m';
     let rel=Math.atan2(-dx,-dz)-P.yaw;rel=Math.atan2(Math.sin(rel),Math.cos(rel));$('bArrow').style.transform=`rotate(${-rel}rad)`}
@@ -2132,26 +2158,26 @@ const SHEEP_FACTS={
  bailed:["The horse's sweat attracts the flies.","The trees are happy that the silence has returned","The mirror allows us to look behind ourselves.","The bush breathes with you.","Heat."],
  pioneer:["Death and life hold hands.","Time is crushed together like a tin can.","The cries of the birds remind you to breath again.","Consider the dirt."],
  macintyre:["The horse is glad to be still.","The fight was over years ago.","Open Sky."]};
-const SHEEP_DONE=["I am just a sheep, keep exploring.","I\'m a sheep, keep going buddy."];
+const SHEEP_DONE=["Naaaah yeah.","Yeah baaa.","Baaa."];
 let sheepTip=0,sheepCardAt=null;
 let sheepGoAct=null;
-function sheepSay(text,go){sheepGoAct=null;$('shGo').textContent='Go';const c=$('sheepCard');c.querySelector('.after').textContent='A sheep';c.querySelector('h2').textContent='Baa.';$('shText').style.whiteSpace='';c.classList.remove('horse');$('shText').textContent=text;$('shGo').hidden=!go;$('shStay').textContent=go?'Not yet':'Thanks';c.hidden=false;
+function sheepSay(text,go){sheepGoAct=null;$('shGo').textContent='Go';const c=$('sheepCard');c.querySelector('.after').textContent='A sheep';c.querySelector('h2').textContent='Baa.';$('shText').style.whiteSpace='';c.classList.remove('horse','birds');$('shText').textContent=text;$('shGo').hidden=!go;$('shStay').textContent=go?'Not yet':'Thanks';c.hidden=false;
   c.style.animation='none';void c.offsetWidth;c.style.animation='';sheepCardAt={x:P.x,z:P.z,t:performance.now()}}
 let horseVerse=0;
 const HORSE_LINES=['Yeah nah.','We\'re not here to fuck spiders.','Nah yeah.','Have a squiz at the rest of the place.','Go fly with those cockatoos and see what they have to say.'];let horseLine=0,horseDoneLast=0;
 const HORSE_DONE=["We're kinda invasive as well.",'Keep walking buddy.','See ya later.',"Don't know why they call Tomato Sauce 'Dead Horse', not funny to me."];
-function neighOnly(){sheepSay('');$('sheepCard').querySelector('.after').textContent='A horse';$('sheepCard').querySelector('h2').textContent='Neigh.'}
-function horseClicked(g){if(g&&g.userData.aussie){if(horseLine>=HORSE_LINES.length){neighOnly();return}sheepSay(HORSE_LINES[horseLine++]);$('sheepCard').querySelector('.after').textContent='A horse';$('sheepCard').querySelector('h2').textContent='Neigh.';return}const P=POEMS['bailed:coach'];if(!P)return;
-  if(horseVerse>=P.s.length){if(horseDoneLast>=HORSE_DONE.length){neighOnly();return}const t=HORSE_DONE[horseDoneLast++];sheepSay(t);$('sheepCard').querySelector('.after').textContent='A horse';$('sheepCard').querySelector('h2').textContent='Neigh.';return}
+function neighOnly(){sheepSay('');$('shStay').textContent='Okay';$('sheepCard').querySelector('.after').textContent='A horse';$('sheepCard').querySelector('h2').textContent='Neigh.'}
+function horseClicked(g){if(g&&g.userData.aussie){if(horseLine>=HORSE_LINES.length){neighOnly();return}sheepSay(HORSE_LINES[horseLine++]);$('shStay').textContent='Okay';$('sheepCard').querySelector('.after').textContent='A horse';$('sheepCard').querySelector('h2').textContent='Neigh.';return}const P=POEMS['bailed:coach'];if(!P)return;
+  if(horseVerse>=P.s.length){if(horseDoneLast>=HORSE_DONE.length){neighOnly();return}const t=HORSE_DONE[horseDoneLast++];sheepSay(t);$('shStay').textContent='Okay';$('sheepCard').querySelector('.after').textContent='A horse';$('sheepCard').querySelector('h2').textContent='Neigh.';return}
   const st=P.s[horseVerse];horseVerse++;
-  sheepSay(st);const c=$('sheepCard');c.querySelector('.after').textContent='A horse recites Barcroft Boake, '+P.t;c.querySelector('h2').textContent='Neigh.';$('shText').style.whiteSpace='pre-line';c.classList.add('horse')}
+  sheepSay(st);$('shStay').textContent='Okay';const c=$('sheepCard');c.querySelector('.after').textContent='A horse recites Barcroft Boake, '+P.t;c.querySelector('h2').textContent='Neigh.';$('shText').style.whiteSpace='pre-line';c.classList.add('horse')}
 function sheepHide(){$('sheepCard').hidden=true;sheepCardAt=null}
 const sheepFactN={};let sheepDoneN=0,sheepLand=0;
 function sheepClicked(pos){guideMark('sheep');baa(pos,.9);if(A.sites.every(q=>found.has(A.id+':'+q.id))&&!((sheepFactN[A.id]||0)<(SHEEP_FACTS[A.id]||[]).length)){allDoneSay();return}
   const facts=SHEEP_FACTS[A.id]||[],fn=sheepFactN[A.id]||0,tipLeft=sheepTip<SHEEP_TIPS.length;sheepLand++;
   if(tipLeft&&(sheepLand%2===1||fn>=facts.length)){sheepSay(SHEEP_TIPS[sheepTip]);sheepTip++}
   else if(fn<facts.length){sheepSay(facts[fn]);sheepFactN[A.id]=fn+1}
-  else sheepSay(SHEEP_DONE[sheepDoneN++%2])}
+  else sheepSay(SHEEP_DONE[Math.min(sheepDoneN++,SHEEP_DONE.length-1)])}
 $('shGo').onclick=e=>{e.stopPropagation();sheepHide();const f=sheepGoAct;sheepGoAct=null;if(f)f();else goNextLand()};$('shStay').onclick=e=>{e.stopPropagation();sheepHide()};$('sheepCard').onclick=sheepHide;
 /* ---------- first-time help: a sheep wanders over with the next thing worth knowing, once each, never while you're busy ---------- */
 const GUIDE=(()=>{let g={};try{g=JSON.parse(localStorage.getItem('gs-guide')||'{}')}catch(e){}return g})();let guideT=0,guideCool=0;
@@ -2255,13 +2281,13 @@ function siteFound(){const f=$('flash');f.style.background='radial-gradient(circ
     g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.12,t+d+.01);g.gain.exponentialRampToValueAtTime(.0005,t+d+1.6);o.connect(g);g.connect(ctx.destination);o.start(t+d);o.stop(t+d+1.7)})}
 function nearFlock(){return flock.active&&Math.hypot(flock.centre.x-P.x,flock.centre.z-P.z)<70&&Math.abs(flock.centre.y-P.y)<70}
 const BIRD_DARE=["They say if you get too close that thing will get you.","Go on! You scared?","Yeah nah. Don't do it.","Go on, just a little closer!"];
-function birdSay(text){endTalk();sheepSay(text);const c=$('sheepCard');c.querySelector('.after').textContent='The black cockatoos';c.querySelector('h2').textContent='Screech!';if(sheepCardAt)sheepCardAt.t+=6000;
+function birdSay(text){endTalk();sheepSay(text);const c=$('sheepCard');c.classList.add('birds');$('shStay').textContent='Okay';c.querySelector('.after').textContent='The black cockatoos';c.querySelector('h2').textContent='Screech!';if(sheepCardAt)sheepCardAt.t+=6000;
   flock.speak=4;for(let i=0;i<3;i++)setTimeout(()=>{const bd=flock.birds[(Math.random()*BIRDS)|0];if(bd)cockatooCall(.18,panOf(bd.p))},i*500)}
 function birdFlyAsk(){if(flying||!flock.active)return;flock.askedFly=A.id;birdSay((pad.on?'Press Y':'Press F')+' to start flying. Start flying?');
   $('shGo').hidden=false;$('shGo').textContent='Yes';$('shStay').textContent='No';sheepGoAct=()=>{if(!flying)toggleFly()}}
 function birdLead(){const bs=A.bongs||[];if(!bs.length||flock.led===A.id)return false;let b=bs[0],bd=1e9;for(const q of bs){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;b=q}}
-  flock.led=A.id;birdSay('Want to see something scary?');
-  setTimeout(()=>{birdSay('Follow us.');flock.lead={b,pos:flock.centre.clone(),dare:0,nextDare:0,arrived:false,t0:flock.t};for(const q of flock.birds){q.state='fly';q.leaveAt=1e9}},2600);setTimeout(()=>{if(!flying)birdFlyAsk()},6000);return true}
+  flock.led=A.id;birdSay('Follow us if you wanna see something scary.');
+  setTimeout(()=>{flock.lead={b,pos:flock.centre.clone(),dare:0,nextDare:0,arrived:false,t0:flock.t};for(const q of flock.birds){q.state='fly';q.leaveAt=1e9}},1200);setTimeout(()=>{if(!flying)birdFlyAsk()},5000);return true}
 function birdSpeak(){if(birdLead())return;if(talkOrb&&talkOrb!==BIRD_TALK)endTalk();talkOrb=BIRD_TALK;showCard(null);$('talk').hidden=false;$('talk').classList.add('birds');$('tkName').textContent='The black cockatoos';$('tkLog').innerHTML='';
   const roost=flock.birds.filter(b=>b.state==='perch').length>BIRDS*.4;
   if(!roost){addLog('orb fly','Fly with us.');if(!flying)setTimeout(()=>{endTalk();birdFlyAsk()},2500)}else{addLog('sys',BIRD_POEM.t+' \u00b7 Barcroft Boake');addLog('orb',BIRD_POEM.s[BIRD_POEM.verse%BIRD_POEM.s.length]);BIRD_POEM.verse++}
