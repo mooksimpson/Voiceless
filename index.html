@@ -1791,8 +1791,8 @@ function enterArea(next,pos){setTimeout(()=>TRK('land'),0);
 let compassHold=false,nextDist=0;
 function compassIntro(){const cp=$('compass');compassHold=true;cp.hidden=true;setTimeout(()=>{cp.hidden=false;const g=$('arGoal').getBoundingClientRect(),c=cp.getBoundingClientRect();
     const dy=(g.bottom+28)-(c.top+c.height/2);compassHold=false;if(!cp.animate)return;
-    cp.animate([{transform:`translate(-50%,${dy}px) scale(1.3)`,opacity:0},{transform:`translate(-50%,${dy}px) scale(1.3)`,opacity:1,offset:.35},{transform:`translate(-50%,${dy}px) scale(1.3)`,opacity:1,offset:.6},{transform:'translate(-50%,0) scale(1)',opacity:1}],
-      {duration:3000,easing:'cubic-bezier(.5,0,.25,1)'})},1300)}
+    cp.animate([{transform:`translate(-50%,${dy}px) scale(1.3)`,opacity:0},{transform:`translate(-50%,${dy}px) scale(1.3)`,opacity:1,offset:.233},{transform:`translate(-50%,${dy}px) scale(1.3)`,opacity:1,offset:.733},{transform:'translate(-50%,0) scale(1)',opacity:1}],
+      {duration:4500,easing:'cubic-bezier(.5,0,.25,1)'})},1300)}
 function showArrive(){const a=$('arrive');$('arAfter').textContent=A.after;$('arName').textContent=A.name;{const left=A.sites.filter(q=>!found.has(A.id+':'+q.id)).length;$('arGoal').textContent=left?'Wander around, find the '+(left===A.sites.length?'three ':left+' remaining ')+'checkpoint'+(left===1?'':'s')+'.':'You\'ve found every checkpoint here. Explore, or travel on.'}a.style.transition='none';a.style.opacity=1;
   void a.offsetWidth;a.style.transition='';clearTimeout(showArrive.t);showArrive.t=setTimeout(()=>a.style.opacity=0,4600)}
 function travel(i,pos){const next=AREAS[i];if(!next||travelling)return;closeTravel();
