@@ -217,7 +217,7 @@ kbd{font:600 11px var(--f-ui);background:#e6d7b8;border:1px solid #c7b18a;border
   <button id="bMap" type="button">Map<kbd>L</kbd></button>
   <button id="bFly" type="button">Fly<kbd>F</kbd></button>
   <button id="bPlace" type="button" hidden style="display:none">Place a story<kbd>E</kbd></button>
-  <button id="bCopy" type="button" hidden>Copy stories</button>
+  <button id="bCopy" type="button" hidden style="display:none">Copy stories</button>
   <button id="bStyle" type="button" hidden>Style: Impressionist<kbd>Y</kbd></button>
   <div class="paintctl" hidden>
     <button id="bPaint" type="button" class="on">Paint<kbd>P</kbd></button>
@@ -904,7 +904,7 @@ function makeFlock(c,cx,cz,N,spread,seed,siteId){const A=c.A,r=mulberry32(seed),
         if(Math.abs(dy)<1){q.x+=Math.sin(q.yaw)*speed*dt;q.z+=Math.cos(q.yaw)*speed*dt;moving=true}}
       else if(q.state==='walk'){q.state='graze';q.timer=4+Math.random()*8}
       if(q.state==='look'){let dy=Math.atan2(dx,dz)-q.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));q.yaw+=dy*Math.min(1,dt*.8)}
-      const y=A.height(q.x,q.z);q.g.position.set(q.x,y+(moving?Math.abs(Math.sin(t*(speed>1?11:6)+q.phase))*.04:0),q.z);q.g.rotation.y=q.yaw;
+      if(q.g.userData.bong){q.gT=(q.gT||0)-dt;if(q.gT<=0||q.gy==null){q.gT=.3;q.gy=meshGround(A,q.x,q.z)}}const y=q.g.userData.bong&&q.gy!=null?q.gy:A.height(q.x,q.z);q.g.position.set(q.x,y+(moving?Math.abs(Math.sin(t*(speed>1?11:6)+q.phase))*.04:0),q.z);q.g.rotation.y=q.yaw;
       const down=q.state==='graze'?(Math.sin(t*.7+q.phase)>-.6?1:0):0;q.graze+=(down-q.graze)*Math.min(1,dt*2);
       q.head.rotation.x=lerp(-.25,1.15,q.graze)+(q.state==='graze'?Math.sin(t*5+q.phase)*.04*q.graze:0);
       q.head.position.y=lerp(.78,.55,q.graze);q.head.position.z=lerp(.58,.66,q.graze);q.sh.position.set(q.x,y+.05,q.z);
@@ -1516,24 +1516,27 @@ function buildBongs(c){const A=c.A;for(const b of A.bongs||[]){
       if(best){best.warn=30;baa(new THREE.Vector3(best.x,A.height(best.x,best.z)+1,best.z),.95)}
       endTalk();sheepSay(BONG_LINES[Math.random()*BONG_LINES.length|0]);if(sheepCardAt)sheepCardAt.t+=5000}})}}
 /* now and then a sheep strays too close and the billabong has it */
+const _frus=new THREE.Frustum(),_pm=new THREE.Matrix4(),_sv=new THREE.Vector3();
+function seen(q){_pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_frus.setFromProjectionMatrix(_pm);_sv.set(q.x,A.height(q.x,q.z)+.6,q.z);return _frus.containsPoint(_sv)&&_sv.distanceTo(camera.position)<140}
 function bongVictim(b,t,dt){const dpl=Math.hypot(P.x-b.x,P.z-b.z),outer=b.R+40,here=started&&!bongDeath&&dpl<b.R+95;b.victims=b.victims||[];
-  /* anyone already inside the pull when you arrive starts to slide */
-  if(here)for(const q of b.flock||[]){if(q.taken||q.warn>0)continue;if(Math.hypot(q.x-b.x,q.z-b.z)<outer-2){q.taken=true;b.victims.push({q,ph:'pull',wph:0,baaT:Math.random(),fight:1.5+Math.random()*.5})}}
-  /* and now and then a stray wanders to the edge */
-  if(here||dpl<200){b.nextVictim-=dt;if(b.nextVictim<=0&&started&&!bongDeath){b.nextVictim=60+Math.random()*60;const pool=(b.flock||[]).filter(q=>!q.taken&&!(q.warn>0));
+  /* one at a time: a new sheep only starts once the last has gone under and a little while has passed, and only where you can see it */
+  const busy=b.victims.some(V=>V.ph==='pull'||V.ph==='sink'||(V.ph==='stroll'&&!V.wait));b.gapT=(b.gapT||0)-dt;
+  if(!busy&&b.gapT<=0&&here){const c=(b.flock||[]).filter(q=>!q.taken&&!(q.warn>0)&&Math.hypot(q.x-b.x,q.z-b.z)<outer-2&&seen(q));
+    if(c.length){const q=c[(Math.random()*c.length)|0];q.taken=true;b.victims.push({q,ph:'pull',wph:0,baaT:0,fight:1.5+Math.random()*.5})}}
+  if(dpl<220){b.nextVictim-=dt;if(b.nextVictim<=0&&started&&!bongDeath&&!busy){b.nextVictim=60+Math.random()*60;const pool=(b.flock||[]).filter(q=>!q.taken&&!(q.warn>0));
     if(pool.length){const q=pool[(Math.random()*pool.length)|0],a=Math.atan2(q.x-b.x,q.z-b.z)+(Math.random()-.5)*.6;q.taken=true;b.victims.push({q,ph:'stroll',tx:b.x+Math.sin(a)*(b.R+16),tz:b.z+Math.cos(a)*(b.R+16),wph:0,baaT:0,fight:1.2})}}}
   b.victims=b.victims.filter(V=>bongStep(b,V,t,dt));b.victim=b.victims[0]||null}
 function bongStep(b,V,t,dt){const q=V.q,dx=b.x-q.x,dz=b.z-q.z,d=Math.hypot(dx,dz)||1,outer=b.R+40;let mv=0,face=q.yaw,run=false;
-  if(V.ph==='stroll'){const ex=V.tx-q.x,ez=V.tz-q.z,el=Math.hypot(ex,ez);if(el<.6||d<b.R+20)V.ph='pull';else{q.x+=ex/el*.7*dt;q.z+=ez/el*.7*dt;face=Math.atan2(ex,ez);mv=.7}}
+  if(V.ph==='stroll'){const ex=V.tx-q.x,ez=V.tz-q.z,el=Math.hypot(ex,ez);if(el<.6||d<b.R+20){const other=b.victims.some(W=>W!==V&&(W.ph==='pull'||W.ph==='sink'));V.wait=other||!seen(q);if(!V.wait)V.ph='pull'}else{q.x+=ex/el*.7*dt;q.z+=ez/el*.7*dt;face=Math.atan2(ex,ez);mv=.7}}
   if(V.ph==='pull'){if(d>outer){q.taken=false;q.state='flee';q.timer=3;q.tx=q.x-dx/d*8;q.tz=q.z-dz/d*8;return false}
     const k=smooth(outer,b.R*.4,d),pull=.5+5*k*k;V.fight=Math.max(.3,V.fight-dt*.03);const net=pull-V.fight;q.x+=dx/d*net*dt;q.z+=dz/d*net*dt;face=Math.atan2(-dx,-dz);run=true;mv=1;
     V.baaT-=dt;if(V.baaT<=0){V.baaT=.6+Math.random()*.9;if(Math.hypot(P.x-q.x,P.z-q.z)<160)baa(q.g.position,1)}if(d<b.R*.45){V.ph='sink';V.s0=t;bubble(.4)}}
-  if(V.ph==='sink'){const u=(t-V.s0)/2.6;if(Math.random()<dt*3)bubble(.25);q.g.position.y=Math.max(A.height(q.x,q.z),b.L-.2)-u*2.2;q.g.rotation.z=Math.sin(t*9)*.3*(1-u);
-    if(u>=1){q.g.visible=false;q.sh.visible=false;V.ph='gone';V.back=t+40+Math.random()*30}return true}
+  if(V.ph==='sink'){const u=(t-V.s0)/2.6;if(Math.random()<dt*3)bubble(.25);q.g.position.y=Math.max(V.gy!=null?V.gy:A.height(q.x,q.z),b.L-.2)-u*2.2;q.g.rotation.z=Math.sin(t*9)*.3*(1-u);
+    if(u>=1){q.g.visible=false;q.sh.visible=false;V.ph='gone';V.back=t+40+Math.random()*30;b.gapT=9+Math.random()*9}return true}
   if(V.ph==='gone'){if(t<V.back)return true;const a=Math.random()*TAU,r=outer+10+Math.random()*12;q.x=b.x+Math.sin(a)*r;q.z=b.z+Math.cos(a)*r;q.tx=q.x;q.tz=q.z;q.g.visible=true;q.sh.visible=true;q.g.rotation.z=0;
     q.state='graze';q.timer=3;q.taken=false;return false}
   q.yaw+=Math.atan2(Math.sin(face-q.yaw),Math.cos(face-q.yaw))*Math.min(1,dt*3);
-  const y=Math.max(A.height(q.x,q.z),V.ph==='pull'?b.L-.2:-1e9);q.g.position.set(q.x,y,q.z);q.g.rotation.y=q.yaw;q.sh.position.set(q.x,y+.05,q.z);
+  V.gT=(V.gT||0)-dt;if(V.gT<=0||V.gy==null){V.gT=.15;V.gy=meshGround(A,q.x,q.z)}const y=Math.max(V.gy,V.ph==='pull'?b.L-.2:-1e9);q.g.position.set(q.x,y,q.z);q.g.rotation.y=q.yaw;q.sh.position.set(q.x,y+.05,q.z);
   V.wph+=dt*(run?15:6.5);if(q.rig)poseSheep(q.rig,V.wph,mv,0,t);return true}
 /* the pull: starts 25 m out, your legs lose power as it strengthens. Sprint hard and you can get away from the edge; dawdle and it has you */
 function bongPull(dt,t,mvX0,mvZ0){const vig=$('bongVig');let kv=0;if(bongDeath||!started||travelling){if(vig)vig.style.opacity='0';return}for(const b of A.bongs||[]){const dx=b.x-P.x,dz=b.z-P.z,d=Math.hypot(dx,dz),outer=b.R+40;if(d>outer)continue;if(flying&&P.y>b.L+14)continue;
@@ -1602,7 +1605,7 @@ function makeWater(A){const g=new THREE.PlaneGeometry(SIZE,SIZE,1,1);g.rotateX(-
 
 /* ================= stories ================= */
 const STORE='golden-summer-stories';
-let stories=[];try{stories=JSON.parse(localStorage.getItem(STORE)||'[]')||[]}catch(e){stories=[]}
+let stories=[]; /* story pinning removed */
 stories.forEach(s=>{if(!s.area)s.area='summer'});
 const saveStories=()=>{try{localStorage.setItem(STORE,JSON.stringify(stories.map(({id,area,x,z,title,body})=>({id,area,x,z,title,body}))))}catch(e){}};
 function addMarker(st){const Ar=AREAS.find(a=>a.id===st.area);if(!Ar||!Ar.group)return;const g=new THREE.Group();
@@ -1824,7 +1827,7 @@ addEventListener('keydown',e=>{if(typing(e))return;if(mapOpen&&!['escape','l'].i
     if(vis('talk')){endTalk();e.preventDefault();return}
     if(vis('card')){$('card').hidden=true;e.preventDefault();return}
     if(vis('travel')){closeTravel();e.preventDefault();return}}
-  if(k==='f')toggleFly();if(k==='n')toggleMusic();if(k==='h'){shadowsOn=!shadowsOn;toast(shadowsOn?'Shadows on':'Shadows off')}if(k==='t')toggleDay();if(k==='p')paintScene();if(k==='e')togglePlace();if(k==='m')toggleTravel();
+  if(k==='f')toggleFly();if(k==='n')toggleMusic();if(k==='h'){shadowsOn=!shadowsOn;toast(shadowsOn?'Shadows on':'Shadows off')}if(k==='t')toggleDay();if(k==='p')paintScene();if(false&&k==='e')togglePlace();if(k==='m')toggleTravel();
   if(['1','2','3','4'].includes(k))travel(+k-1);
   if(k==='escape'){closeTravel();endTalk();if(mapOpen)closeMap();if(formOpen)closeForm()}
   if(k==='l'){mapOpen?closeMap():openMap()}
@@ -1919,7 +1922,7 @@ function buildList(){const ol=$('sites');ol.innerHTML='';
   allPoints().forEach(p=>{const li=document.createElement('li');li.dataset.id=p.id;if(p.custom)li.classList.add('custom');
     const b=document.createElement('button');b.type='button';b.className='rowbtn';b.innerHTML='<span class="nm"></span><span class="st"></span>';
     b.onclick=e=>{e.stopPropagation();if(found.has(key(p))||p.custom){jumpTo(p);hudFold(true)}};li.appendChild(b);ol.appendChild(li)});
-  $('bCopy').hidden=stories.length===0;updateList()}
+  updateList()}
 function updateList(){let nf=0;
   allPoints().forEach(p=>{const li=$('sites').querySelector(`[data-id="${p.id}"]`);if(!li)return;const f=found.has(key(p));if(f&&!p.custom)nf++;
     const b=li.firstChild,go=f||p.custom;li.classList.toggle('found',f);b.classList.toggle('go',go);b.title=go?'Jump here':'';
