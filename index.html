@@ -1475,17 +1475,21 @@ c=mix(c,c*.35,uNight)+uNight*(glow*1.1+vec3(.85,1.,.95)*spark*1.6);gl_FragColor=
 #include <fog_fragment>
 }`})}
 const BONG_LINES=["Watch out mate, that thing's bloody dangerous.","Give that one a wide berth mate."];
-let bongDeath=null,_halo=null;
+let bongDeath=null,_halo=null,_bglow=null;
+function bongGlowTex(){if(_bglow)return _bglow;const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),gr=g.createRadialGradient(128,128,0,128,128,128);
+  gr.addColorStop(0,'rgba(255,255,255,.9)');gr.addColorStop(.45,'rgba(255,255,255,.7)');gr.addColorStop(.7,'rgba(255,255,255,.28)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,256,256);return _bglow=new THREE.CanvasTexture(c)}
 function bongHaloTex(){if(_halo)return _halo;const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),gr=g.createRadialGradient(64,64,0,64,64,64);const gx=g.createRadialGradient(64,128,0,64,128,64);gx.addColorStop(0,'rgba(255,255,255,.9)');gx.addColorStop(.4,'rgba(255,255,255,.35)');gx.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gx;g.fillRect(0,0,128,128);return _halo=new THREE.CanvasTexture(c)}
 function buildBongs(c){const A=c.A;for(const b of A.bongs||[]){
   const wm=bongWater(),disc=new THREE.Mesh(new THREE.CircleGeometry(b.R*1.25,48),wm);disc.rotation.x=-Math.PI/2;disc.position.set(b.x,b.L,b.z);A.group.add(disc);
+  const glow=new THREE.Mesh(new THREE.CircleGeometry(b.R*1.7,48),new THREE.MeshBasicMaterial({map:bongGlowTex(),color:0x66ffaa,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));
+  glow.rotation.x=-Math.PI/2;glow.position.set(b.x,b.L+.1,b.z);glow.renderOrder=3;A.group.add(glow);
   const SR=4.6,crt=new THREE.WebGLCubeRenderTarget(128,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter}),cc=new THREE.CubeCamera(.5,1500,crt);
   const ball=new THREE.Mesh(new THREE.SphereGeometry(SR,40,28),new THREE.MeshStandardMaterial({color:0xdde3e6,metalness:1,roughness:.06,envMap:crt.texture}));
   const g=new THREE.Group();g.add(ball);const eyeM=new THREE.MeshStandardMaterial({color:0x0a0a0c,metalness:.3,roughness:.2});
   const eyes=new THREE.Group();for(const sx of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.62,16,12),eyeM);e.position.set(sx*1.5,1.1,SR-.25);eyes.add(e)}g.add(eyes);
   g.position.set(b.x,b.L-1.3,b.z);A.group.add(g);cc.position.copy(g.position);A.group.add(cc);
   let ccT=0;const flock=makeFlock(c,b.x+b.R+10,b.z+5,3,4,(b.x*13|0)>>>0,null);b.flock=flock;for(const q of flock||[])q.g.userData.bong=true;
-  c.anim((t,cam,dt)=>{dt=dt||.016;wm.uniforms.uT.value=t;{const el=Math.sin((dayHour-6)/12*Math.PI),nk=smooth(.12,-.14,el);wm.uniforms.uNight.value=nk;}g.position.y=b.L-1.3+Math.sin(t*.6+b.a)*.25;
+  c.anim((t,cam,dt)=>{dt=dt||.016;wm.uniforms.uT.value=t;{const el=Math.sin((dayHour-6)/12*Math.PI),nk=smooth(.12,-.14,el);wm.uniforms.uNight.value=nk;glow.material.opacity=.1+nk*(.75+.12*Math.sin(t*.8+b.a));}g.position.y=b.L-1.3+Math.sin(t*.6+b.a)*.25;
     const dx=P.x-g.position.x,dz=P.z-g.position.z,want=Math.atan2(dx,dz);let dy=want-eyes.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));eyes.rotation.y+=dy*Math.min(1,dt*.7);
     const dpl=Math.hypot(dx,dz);if(dpl<260){ccT-=dt;if(ccT<=0){ball.visible=false;eyes.visible=false;cc.update(renderer,scene);ball.visible=true;eyes.visible=true;ccT=dpl<60?.5:3}}
     if(!b.warned&&started&&dpl<b.R+42){b.warned=true;let best=null,bd=1e9;for(const q of b.flock||[]){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;best=q}}
@@ -1915,6 +1919,9 @@ const flockMesh=(function(){const Pp=[],W=[],C=[],K=[.07,.06,.06],Y=[.86,.69,.22
   for(let i=0;i<BIRDS;i++)g.userData.phase.array[i]=Math.random()*TAU;
   const m=new THREE.Mesh(g,flockMat);m.frustumCulled=false;m.visible=false;scene.add(m);return m})();
 function flockReset(){flock.lead=null;$('birdPtr').hidden=true;flock.found=false;flock.active=false;flock.next=30;flockMesh.visible=false;if(typeof flockSound==='function')flockSound(false)}
+function perchesNear(cx,cz,maxD,n){const trees=[];for(const k of['gum','redgum','tallgum','stringy','peachgum','iron','dead','box','limbgum','palegum','newengland','messmate','roughapple','riveroak','cypress','streeton']){const it=A.veg&&A.veg[k];if(!it)continue;const sp=SP[k];
+    for(const v of it)if(v[3]>8){const d=Math.hypot(v[0]-cx,v[2]-cz);if(d<maxD)trees.push([d,v,sp])}}
+  trees.sort((a,b)=>a[0]-b[0]);return trees.slice(0,n).map(([,v,sp])=>{const top=(atlasOf(sp).tops||[])[v[4]]||.8;return()=>new THREE.Vector3(v[0]+(Math.random()-.5)*1.6,v[1]+v[3]*top*(.72+Math.random()*.2),v[2]+(Math.random()-.5)*1.6)})}
 function flockStart(){
   const fwd=[-Math.sin(P.yaw),-Math.cos(P.yaw)],ang=Math.atan2(fwd[0],fwd[1])+(Math.random()-.5)*1.2,F=[P.x+Math.sin(ang)*130,P.z+Math.cos(ang)*130];
   const trees=[];for(const k of['gum','redgum','tallgum','stringy','peachgum','iron','dead','box','limbgum','palegum','newengland','messmate','roughapple','riveroak','cypress','streeton']){const it=A.veg&&A.veg[k];if(!it)continue;const sp=SP[k];
@@ -1926,7 +1933,7 @@ function flockStart(){
   flock.F=new THREE.Vector3(F[0],(pick.length?pick[0][1][1]:A.height(F[0],F[1]))+28,F[1]);
   flock.birds=[];for(let i=0;i<BIRDS;i++){const off=new THREE.Vector3((Math.random()-.5)*50,(Math.random()-.5)*14,(Math.random()-.5)*50);
     flock.birds.push({p:flock.E.clone().add(off),v:new THREE.Vector3(),off,state:'fly',perch:null,landAt:28+Math.random()*7,leaveAt:84+Math.random()*16,flap:1,glide:Math.random()*5,yaw:0})}
-  flock.waves=[];flock.speak=0;flock.active=true;flock.t=0;flockMesh.visible=true;flockSound(true)}
+  flock.waves=[];flock.speak=0;flock.active=true;flock.t=0;flock.saidFly=false;flockMesh.visible=true;flockSound(true)}
 let flockSrc=null;
 function flockSound(on){const ctx=AC;if(flockSrc){const f=flockSrc;flockSrc=null;try{f.g.gain.setTargetAtTime(0,ctx.currentTime,.6);f.s.forEach(x=>x.stop(ctx.currentTime+3))}catch(e){}}
   if(!on||!ctx||!SND.flock)return;const g=ctx.createGain();g.gain.value=0;let pn=null;if(ctx.createStereoPanner){pn=ctx.createStereoPanner();g.connect(pn);pn.connect(ctx.destination)}else g.connect(ctx.destination);
@@ -1938,13 +1945,19 @@ function flockStep(dt,t){
   if(!flock.active){if(!flewBirds&&started&&guideT<150)return;flock.next-=dt;if(flock.next<=0){if(dayHour>6.5&&dayHour<18.3)flockStart();else flock.next=10}return}
   flock.t+=dt;const T=flock.t,E=flock.E,F=flock.F,X=flock.X;
   if(!flock.lead&&flock.led!==A.id&&T>10&&(A.bongs||[]).length&&!bongDeath&&Math.hypot(flock.centre.x-P.x,flock.centre.z-P.z)<160)birdLead();
-  else if(!flying&&flock.askedFly!==A.id&&T>14&&!flock.lead&&$('sheepCard').hidden&&nearFlock())birdFlyAsk();
+  else if(!flock.lead&&!flock.saidFly&&T>6&&flock.centre.distanceTo(camera.position)<38&&$('sheepCard').hidden&&!talkOrb){flock.saidFly=true;birdSay('Fly with us.');if(!flying&&flock.askedFly!==A.id)setTimeout(()=>{if(!flying)birdFlyAsk()},3000)}
   const LD=flock.lead;
   if(LD){const b=LD.b,tx=b.x+Math.sin(T*.4)*24,tz=b.z+Math.cos(T*.4)*24,ty=A.height(b.x,b.z)+18,lp=LD.pos,dx=tx-lp.x,dz=tz-lp.z,dl=Math.hypot(dx,dz),pd=Math.hypot(lp.x-P.x,lp.z-P.z);
-    const sp=dl<30?14:pd>90?0:pd>55?5:9;if(dl>.1){lp.x+=dx/dl*Math.min(dl,sp*dt);lp.z+=dz/dl*Math.min(dl,sp*dt)}lp.y+=((dl<30?ty:Math.max(ty,A.height(lp.x,lp.z)+24))-lp.y)*Math.min(1,dt*.8);_fc.copy(lp);
+    const sp=dl<30?14:pd>90?0:pd>55?5:9;if(dl>.1){lp.x+=dx/dl*Math.min(dl,sp*dt);lp.z+=dz/dl*Math.min(dl,sp*dt)}lp.y+=((dl<30?ty:Math.max(ty,A.height(lp.x,lp.z)+24))-lp.y)*Math.min(1,dt*.8);
+    LD.wr=(LD.wr||0)+(((sp===0||dl<30)?20:0)-(LD.wr||0))*Math.min(1,dt*.4);LD.wa=(LD.wa||0)+dt*.22;_fc.set(lp.x+Math.sin(LD.wa)*LD.wr,lp.y+Math.sin(LD.wa*.7)*2,lp.z+Math.cos(LD.wa)*LD.wr);
     const near=Math.hypot(P.x-b.x,P.z-b.z);if(!LD.arrived&&near<b.R+70&&dl<40){LD.arrived=true;LD.nextDare=T+1.5}
     if(LD.arrived&&T>=LD.nextDare&&LD.dare<BIRD_DARE.length){birdSay(BIRD_DARE[LD.dare++]);LD.nextDare=T+6.5}
-    if((LD.arrived&&LD.dare>=BIRD_DARE.length&&T>LD.nextDare+4)||T-LD.t0>240||bongDeath){flock.lead=null;flock.F=new THREE.Vector3(lp.x,lp.y,lp.z);flock.t=Math.max(flock.t,90);for(const q of flock.birds)q.leaveAt=flock.t+2+Math.random()*6}}
+    if(LD.arrived&&LD.dare>=BIRD_DARE.length&&T>LD.nextDare+3&&!bongDeath){
+      /* settle in the trees (or on the bank) by the billabong for a good while, then wander off on their own */
+      let pr=perchesNear(b.x,b.z,b.R+70,14);if(pr.length<4)pr=pr.concat([0,1,2,3,4,5].map(k=>()=>{const a=k/6*TAU+Math.random()*.5,r=b.R+9+Math.random()*10,x=b.x+Math.sin(a)*r,z=b.z+Math.cos(a)*r;return new THREE.Vector3(x,A.height(x,z)+.25,z)}));
+      flock.lead=null;flock.perches=pr;flock.F=new THREE.Vector3(b.x,A.height(b.x,b.z)+22,b.z);flock.t=22;
+      for(const q of flock.birds){q.state='fly';q.landAt=23+Math.random()*4;q.leaveAt=70+Math.random()*14}}
+    else if(T-LD.t0>240||bongDeath){flock.lead=null;flock.F=new THREE.Vector3(lp.x,lp.y,lp.z);flock.t=Math.max(flock.t,90);for(const q of flock.birds)q.leaveAt=flock.t+2+Math.random()*6}}
   else if(T<22){const u=T/22,s=u*u*(3-2*u);_fc.lerpVectors(E,F,s);_fc.y+=Math.sin(u*Math.PI)*25}
   else{const a=(T-22)*.35;_fc.set(F.x+Math.sin(a)*38,F.y+6,F.z+Math.cos(a)*38)}
   const ud=flockMesh.geometry.userData;flock.centre.set(0,0,0);let calls=0;
@@ -2151,7 +2164,7 @@ function guideRemind(){if(guideT<240||guideT-lastFoundT<0)return null;
   return null}
 function guideStep(dt){if(!started||travelling||tun.on||inOrb||bongDeath)return;guideT+=dt;guideCool-=dt;
   if(found.size!==lastFoundN){lastFoundN=found.size;lastFoundT=guideT}
-  if(!coarse&&!pad.on&&!GUIDE.run&&!flying){if(keys.has('shift'))guideMark('run');else if(nextDist>220&&keys.has('w')){longWalk+=dt;if(longWalk>5){guideMark('run');toast('Long way to go? Hold Shift to run.',5000)}}}
+  if(!coarse&&!pad.on&&!GUIDE.run&&!flying){if(keys.has('shift'))guideMark('run');else if(nextDist>300&&keys.has('w')){longWalk+=dt;if(longWalk>2.5){guideMark('run');toast('The next checkpoint is '+Math.round(nextDist)+' m away. Hold Shift to run.',6000)}}}
   if(guideCool>0||!$('sheepCard').hidden||!$('talk').hidden||(A.allSheep||[]).some(q=>q.guide))return;
   let n=guideNext(),rem=false;if(!n){n=guideRemind();if(!n)return;REM[n[0]]=1;rem=true}
   let best=null,bd=150;for(const q of A.allSheep||[]){if(q.g.userData.bong)continue;const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;best=q}}
@@ -2435,8 +2448,8 @@ function frameBody(){
     const r=Math.hypot(P.x,P.z);if(r>A.limit){P.x*=A.limit/r;P.z*=A.limit/r}}
   bongPull(dt,t,mvX0,mvZ0);
   {let io=null;if(started&&!travelling&&!tun.on)for(const o of orbs){if(o.A!==A)continue;const gp=o.g.position;
-      const inside=flying?gp.distanceTo(_v3.set(P.x,P.y,P.z))<o.R*.96:Math.hypot(P.x-gp.x,P.z-gp.z)<o.R*.82;
-      if(inside||(o===orbWant&&(flying?gp.distanceTo(_v3.set(P.x,P.y,P.z))<o.R*1.02:Math.hypot(P.x-gp.x,P.z-gp.z)<o.R*.9))){io=o;break}}
+      const inside=gp.distanceTo(_v3.set(P.x,P.y,P.z))<o.R*.94;
+      if(inside||(o===orbWant&&gp.distanceTo(_v3.set(P.x,P.y,P.z))<o.R*1.0)){io=o;break}}
     if(io!==orbWant){orbWant=io;wob.t=0;wob.swap=false}
     if(wob.t<wob.dur){wob.t+=dt;if(!wob.swap&&wob.t>=wob.dur*.42){wob.swap=true;if(inOrb!==orbWant){inOrb=orbWant;groan(!!inOrb)}}}}
   {const vx=(P.x-prevPX)/Math.max(dt,1e-3),vz=(P.z-prevPZ)/Math.max(dt,1e-3),ok=Math.hypot(vx,vz)<60,k=Math.min(1,dt*5);
@@ -2488,7 +2501,7 @@ function frameBody(){
   if(tun.on){tunnelStep(dt);renderer.setRenderTarget(rt);
     if(tun.on&&tun.swapped&&tunMat.uniforms.uHole.value>0){renderer.render(scene,camera);renderer.autoClear=false;renderer.clearDepth();const bg=tunScene.background;tunScene.background=null;renderer.render(tunScene,tunCam);tunScene.background=bg;renderer.autoClear=true}
     else renderer.render(tunScene,tunCam)}
-  else if(inOrb){starCam.aspect=camera.aspect;starCam.fov=camera.fov;starCam.near=.02;starCam.updateProjectionMatrix();starCam.rotation.set(P.pitch,P.yaw,0);const R=inOrb.R,op=inOrb.g.position;orbStars.scale.setScalar(R);starCam.position.set(P.x-op.x,flying?P.y-op.y:-R*.25+Math.sin(performance.now()*.0006)*R*.05,P.z-op.z);farStars.position.copy(starCam.position);renderer.setRenderTarget(rt);renderer.render(starScene,starCam)}
+  else if(inOrb){starCam.aspect=camera.aspect;starCam.fov=camera.fov;starCam.near=.02;starCam.updateProjectionMatrix();starCam.rotation.set(P.pitch,P.yaw,0);const R=inOrb.R,op=inOrb.g.position;orbStars.scale.setScalar(R);starCam.position.set(P.x-op.x,P.y-op.y,P.z-op.z);farStars.position.copy(starCam.position);renderer.setRenderTarget(rt);renderer.render(starScene,starCam)}
   else{renderer.setRenderTarget(rt);renderer.render(scene,camera)}
   let srcT=rt.texture;if(wob.t<wob.dur){const u=wob.t/wob.dur;passW.uniforms.uW.value=Math.pow(Math.sin(Math.PI*u),1.5);passW.uniforms.uT.value=wob.t*6;runPass(passW,rt.texture,rtW);srcT=rtW.texture}
   if(paintOn){runPass(passA,srcT,rt2);runPass(passB,rt2.texture,null)}else runPass(passB,srcT,null);
