@@ -1516,21 +1516,25 @@ function buildBongs(c){const A=c.A;for(const b of A.bongs||[]){
       if(best){best.warn=30;baa(new THREE.Vector3(best.x,A.height(best.x,best.z)+1,best.z),.95)}
       endTalk();sheepSay(BONG_LINES[Math.random()*BONG_LINES.length|0]);if(sheepCardAt)sheepCardAt.t+=5000}})}}
 /* now and then a sheep strays too close and the billabong has it */
-function bongVictim(b,t,dt){const dpl=Math.hypot(P.x-b.x,P.z-b.z);let V=b.victim;
-  if(!V){if(!started||dpl>200||bongDeath)return;b.nextVictim-=dt;if(b.nextVictim>0)return;
-    const pool=(b.flock||[]).filter(q=>!q.taken&&!(q.warn>0));if(!pool.length){b.nextVictim=20;return}const q=pool[(Math.random()*pool.length)|0];
-    const a=Math.atan2(q.x-b.x,q.z-b.z)+(Math.random()-.5)*.6;V=b.victim={q,ph:'stroll',tx:b.x+Math.sin(a)*(b.R+16),tz:b.z+Math.cos(a)*(b.R+16),t0:t,wph:0,baaT:0};q.taken=true;return}
-  const q=V.q,dx=b.x-q.x,dz=b.z-q.z,d=Math.hypot(dx,dz)||1;let mvx=0,mvz=0,sp=0,face=q.yaw;
-  if(V.ph==='stroll'){const ex=V.tx-q.x,ez=V.tz-q.z,el=Math.hypot(ex,ez);if(el<.6||d<b.R+20){V.ph='pull';V.baaT=0}else{sp=.7;mvx=ex/el;mvz=ez/el;face=Math.atan2(ex,ez)}}
-  if(V.ph==='pull'){const k=smooth(b.R+40,b.R*.4,d);sp=.6+5*k*k;mvx=dx/d;mvz=dz/d;face=Math.atan2(-dx,-dz);V.baaT-=dt;
-    if(V.baaT<=0){V.baaT=.7+Math.random()*.6;baa(q.g.position,1)}if(d<b.R*.45){V.ph='sink';V.s0=t;bubble(.4)}}
+function bongVictim(b,t,dt){const dpl=Math.hypot(P.x-b.x,P.z-b.z),outer=b.R+40,here=started&&!bongDeath&&dpl<b.R+95;b.victims=b.victims||[];
+  /* anyone already inside the pull when you arrive starts to slide */
+  if(here)for(const q of b.flock||[]){if(q.taken||q.warn>0)continue;if(Math.hypot(q.x-b.x,q.z-b.z)<outer-2){q.taken=true;b.victims.push({q,ph:'pull',wph:0,baaT:Math.random(),fight:1.5+Math.random()*.5})}}
+  /* and now and then a stray wanders to the edge */
+  if(here||dpl<200){b.nextVictim-=dt;if(b.nextVictim<=0&&started&&!bongDeath){b.nextVictim=60+Math.random()*60;const pool=(b.flock||[]).filter(q=>!q.taken&&!(q.warn>0));
+    if(pool.length){const q=pool[(Math.random()*pool.length)|0],a=Math.atan2(q.x-b.x,q.z-b.z)+(Math.random()-.5)*.6;q.taken=true;b.victims.push({q,ph:'stroll',tx:b.x+Math.sin(a)*(b.R+16),tz:b.z+Math.cos(a)*(b.R+16),wph:0,baaT:0,fight:1.2})}}}
+  b.victims=b.victims.filter(V=>bongStep(b,V,t,dt));b.victim=b.victims[0]||null}
+function bongStep(b,V,t,dt){const q=V.q,dx=b.x-q.x,dz=b.z-q.z,d=Math.hypot(dx,dz)||1,outer=b.R+40;let mv=0,face=q.yaw,run=false;
+  if(V.ph==='stroll'){const ex=V.tx-q.x,ez=V.tz-q.z,el=Math.hypot(ex,ez);if(el<.6||d<b.R+20)V.ph='pull';else{q.x+=ex/el*.7*dt;q.z+=ez/el*.7*dt;face=Math.atan2(ex,ez);mv=.7}}
+  if(V.ph==='pull'){if(d>outer){q.taken=false;q.state='flee';q.timer=3;q.tx=q.x-dx/d*8;q.tz=q.z-dz/d*8;return false}
+    const k=smooth(outer,b.R*.4,d),pull=.5+5*k*k;V.fight=Math.max(.3,V.fight-dt*.03);const net=pull-V.fight;q.x+=dx/d*net*dt;q.z+=dz/d*net*dt;face=Math.atan2(-dx,-dz);run=true;mv=1;
+    V.baaT-=dt;if(V.baaT<=0){V.baaT=.6+Math.random()*.9;if(Math.hypot(P.x-q.x,P.z-q.z)<160)baa(q.g.position,1)}if(d<b.R*.45){V.ph='sink';V.s0=t;bubble(.4)}}
   if(V.ph==='sink'){const u=(t-V.s0)/2.6;if(Math.random()<dt*3)bubble(.25);q.g.position.y=Math.max(A.height(q.x,q.z),b.L-.2)-u*2.2;q.g.rotation.z=Math.sin(t*9)*.3*(1-u);
-    if(u>=1){q.g.visible=false;q.sh.visible=false;V.ph='gone';V.back=t+40+Math.random()*30}return}
-  if(V.ph==='gone'){if(t<V.back)return;const a=Math.random()*TAU,r=b.R+28+Math.random()*12;q.x=b.x+Math.sin(a)*r;q.z=b.z+Math.cos(a)*r;q.tx=q.x;q.tz=q.z;q.g.visible=true;q.sh.visible=true;q.g.rotation.z=0;
-    q.state='graze';q.timer=3;q.taken=false;b.victim=null;b.nextVictim=60+Math.random()*60;return}
-  q.yaw+=Math.atan2(Math.sin(face-q.yaw),Math.cos(face-q.yaw))*Math.min(1,dt*3);q.x+=mvx*sp*dt;q.z+=mvz*sp*dt;
+    if(u>=1){q.g.visible=false;q.sh.visible=false;V.ph='gone';V.back=t+40+Math.random()*30}return true}
+  if(V.ph==='gone'){if(t<V.back)return true;const a=Math.random()*TAU,r=outer+10+Math.random()*12;q.x=b.x+Math.sin(a)*r;q.z=b.z+Math.cos(a)*r;q.tx=q.x;q.tz=q.z;q.g.visible=true;q.sh.visible=true;q.g.rotation.z=0;
+    q.state='graze';q.timer=3;q.taken=false;return false}
+  q.yaw+=Math.atan2(Math.sin(face-q.yaw),Math.cos(face-q.yaw))*Math.min(1,dt*3);
   const y=Math.max(A.height(q.x,q.z),V.ph==='pull'?b.L-.2:-1e9);q.g.position.set(q.x,y,q.z);q.g.rotation.y=q.yaw;q.sh.position.set(q.x,y+.05,q.z);
-  V.wph+=dt*(V.ph==='pull'?16:6.5);if(q.rig)poseSheep(q.rig,V.wph,1,0,t);else q.head.rotation.x=-.3}
+  V.wph+=dt*(run?15:6.5);if(q.rig)poseSheep(q.rig,V.wph,mv,0,t);return true}
 /* the pull: starts 25 m out, your legs lose power as it strengthens. Sprint hard and you can get away from the edge; dawdle and it has you */
 function bongPull(dt,t,mvX0,mvZ0){const vig=$('bongVig');let kv=0;if(bongDeath||!started||travelling){if(vig)vig.style.opacity='0';return}for(const b of A.bongs||[]){const dx=b.x-P.x,dz=b.z-P.z,d=Math.hypot(dx,dz),outer=b.R+40;if(d>outer)continue;if(flying&&P.y>b.L+14)continue;
   const k=smooth(outer,b.R*.4,d);kv=k;P.x=mvX0+(P.x-mvX0)*(1-.82*k);P.z=mvZ0+(P.z-mvZ0)*(1-.82*k);const pull=(2+11*k*k)*dt;if(d>1e-3){P.x+=dx/d*pull;P.z+=dz/d*pull}
@@ -1789,6 +1793,8 @@ function enterArea(next,pos){setTimeout(()=>TRK('land'),0);
   $('hudEyebrow').textContent=A.eyebrow;$('hudTitle').textContent=A.name;buildList();
 }
 let compassHold=false,nextDist=0;
+function stackAlerts(){let y=14;const cp=$('compass'),r=cp.hidden?null:cp.getBoundingClientRect();if(r&&r.top<innerHeight/2&&!cp.getAnimations().length)y=r.bottom+8;
+  const bp=$('birdPtr');bp.style.top=y+'px';if(!bp.hidden)y=bp.getBoundingClientRect().bottom+8;$('toast').style.top=y+'px'}
 function compassIntro(){const cp=$('compass');compassHold=true;cp.hidden=true;setTimeout(()=>{cp.hidden=false;const g=$('arGoal').getBoundingClientRect(),c=cp.getBoundingClientRect();
     const dy=(g.bottom+28)-(c.top+c.height/2);compassHold=false;if(!cp.animate)return;
     cp.animate([{transform:`translate(-50%,${dy}px) scale(1.3)`,opacity:0},{transform:`translate(-50%,${dy}px) scale(1.3)`,opacity:1,offset:.233},{transform:`translate(-50%,${dy}px) scale(1.3)`,opacity:1,offset:.733},{transform:'translate(-50%,0) scale(1)',opacity:1}],
@@ -1969,7 +1975,7 @@ function flockStart(){
   flock.F=new THREE.Vector3(F[0],(pick.length?pick[0][1][1]:A.height(F[0],F[1]))+28,F[1]);
   flock.birds=[];for(let i=0;i<BIRDS;i++){const off=new THREE.Vector3((Math.random()-.5)*50,(Math.random()-.5)*14,(Math.random()-.5)*50);
     flock.birds.push({p:flock.E.clone().add(off),v:new THREE.Vector3(),off,state:'fly',perch:null,landAt:28+Math.random()*7,leaveAt:84+Math.random()*16,flap:1,glide:Math.random()*5,yaw:0})}
-  flock.waves=[];flock.speak=0;flock.active=true;flock.t=0;flock.saidFly=false;flockMesh.visible=true;flockSound(true)}
+  flock.waves=[];flock.speak=0;flock.active=true;flock.t=0;flock.saidFly=false;flock.followed=false;flock.invT=null;flock.nightGo=null;flockMesh.visible=true;flockSound(true)}
 let flockSrc=null;
 function flockSound(on){const ctx=AC;if(flockSrc){const f=flockSrc;flockSrc=null;try{f.g.gain.setTargetAtTime(0,ctx.currentTime,.6);f.s.forEach(x=>x.stop(ctx.currentTime+3))}catch(e){}}
   if(!on||!ctx||!SND.flock)return;const g=ctx.createGain();g.gain.value=0;let pn=null;if(ctx.createStereoPanner){pn=ctx.createStereoPanner();g.connect(pn);pn.connect(ctx.destination)}else g.connect(ctx.destination);
@@ -1980,8 +1986,13 @@ function flockStep(dt,t){
   owlStep(dt);
   if(!flock.active){if(!flewBirds&&started&&guideT<150)return;flock.next-=dt;if(flock.next<=0){if(dayHour>6.5&&dayHour<18.3)flockStart();else flock.next=10}return}
   flock.t+=dt;const T=flock.t,E=flock.E,F=flock.F,X=flock.X;
+  if((dayHour<6.2||dayHour>18.6)&&flock.nightGo==null){flock.nightGo=T;if(flock.lead){flock.F=flock.lead.pos.clone();flock.lead=null}for(const q of flock.birds){if(q.state!=='leave'){q.state='leave';q.leaveAt=T+Math.random()*3}}}
+  if(flock.nightGo!=null&&T>flock.nightGo+28){flock.active=false;flock.next=45;flockMesh.visible=false;flockSound(false);$('birdPtr').hidden=true;if(talkOrb===BIRD_TALK)endTalk();flock.found=false;return}
   if(!flock.lead&&flock.led!==A.id&&T>10&&(A.bongs||[]).length&&!bongDeath&&Math.hypot(flock.centre.x-P.x,flock.centre.z-P.z)<160)birdLead();
-  else if(!flock.lead&&!flock.saidFly&&T>6&&flock.centre.distanceTo(camera.position)<38&&$('sheepCard').hidden&&!talkOrb){flock.saidFly=true;birdSay('Fly with us.');if(!flying&&flock.askedFly!==A.id)setTimeout(()=>{if(!flying)birdFlyAsk()},3000)}
+  if(!flock.lead){const fd=flock.centre.distanceTo(camera.position);
+    if(!flock.saidFly&&T>6&&fd<45&&$('sheepCard').hidden&&!talkOrb){flock.saidFly=true;flock.invT=T;flock.folT=0;birdSay('Fly with us!')}
+    if(flock.saidFly){if(flying&&fd<70){flock.folT+=dt;if(flock.folT>1.5){flock.followed=true;if(flock.speak<.5)flock.speak=3.5}}
+      if(flock.invT!=null&&!flock.followed&&T-flock.invT>14){flock.invT=null;birdMiss++;if(birdMiss>=3&&!flying&&$('sheepCard').hidden){birdMiss=0;birdFlyAsk()}}}}
   const LD=flock.lead;
   if(LD){const b=LD.b,tx=b.x+Math.sin(T*.4)*24,tz=b.z+Math.cos(T*.4)*24,ty=A.height(b.x,b.z)+18,lp=LD.pos,dx=tx-lp.x,dz=tz-lp.z,dl=Math.hypot(dx,dz),pd=Math.hypot(lp.x-P.x,lp.z-P.z);
     const sp=dl<30?14:pd>90?0:pd>55?5:9;if(dl>.1){lp.x+=dx/dl*Math.min(dl,sp*dt);lp.z+=dz/dl*Math.min(dl,sp*dt)}lp.y+=((dl<30?ty:Math.max(ty,A.height(lp.x,lp.z)+24))-lp.y)*Math.min(1,dt*.8);
@@ -2237,7 +2248,7 @@ function dayLight(h){let i=0;while(i<DAYKEYS.length-2&&h>=DAYKEYS[i+1][0])i++;co
   const ang=(h-6)/12*Math.PI,el=Math.sin(ang);const m=(h+6)%24,ma=(m-6)/12*Math.PI,sd=[-Math.cos(ang),Math.max(el,.06),.35],md=[-Math.cos(ma)*.7,Math.max(.25,Math.sin(ma)),.35],kw=smooth(.22,-.04,el);let dir=[lerp(sd[0],md[0],kw),lerp(sd[1],md[1],kw),.35];
   return{name:'',dir,sun:mix('sun'),shadow:mix('shadow'),fog:mix('fog'),zen:mix('zen'),hemiSky:mix('hemiSky'),hemiGr:mix('hemiGr'),hi:num('hi'),si:num('si'),dens:A.lights[0].dens*num('dm')}}
 function clockText(h){const hh=Math.floor(h)%24,mm=Math.floor((h-Math.floor(h))*60);return((hh+11)%12+1)+':'+String(mm).padStart(2,'0')+(hh<12?' am':' pm')}
-let lightAcc=0,flewBirds=false,flewAcc=0;try{flewBirds=localStorage.getItem('gs-flew-birds')==='1'}catch(e){}
+let birdMiss=0,lightAcc=0,flewBirds=false,flewAcc=0;try{flewBirds=localStorage.getItem('gs-flew-birds')==='1'}catch(e){}
 function checkFlew(dt){if(flewBirds||!flying)return;flewAcc+=dt;if(flewAcc<.5)return;flewAcc=0;if(!flock||!flock.birds)return;
   for(const b of flock.birds){if(b.state!=='perch'&&Math.hypot(b.p.x-P.x,b.p.y-camera.position.y,b.p.z-P.z)<45){flewBirds=true;try{localStorage.setItem('gs-flew-birds','1')}catch(e){}TRK('birds');break}}}
 function dayStep(dt){checkFlew(dt);ambStep(dt);guideStep(dt);if(!dayFrozen&&started&&!travelling)dayHour=(dayHour+dt*24/600)%24;
@@ -2287,7 +2298,7 @@ function birdFlyAsk(){if(flying||!flock.active)return;flock.askedFly=A.id;birdSa
   $('shGo').hidden=false;$('shGo').textContent='Yes';$('shStay').textContent='No';sheepGoAct=()=>{if(!flying)toggleFly()}}
 function birdLead(){const bs=A.bongs||[];if(!bs.length||flock.led===A.id)return false;let b=bs[0],bd=1e9;for(const q of bs){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;b=q}}
   flock.led=A.id;birdSay('Follow us if you wanna see something scary.');
-  setTimeout(()=>{flock.lead={b,pos:flock.centre.clone(),dare:0,nextDare:0,arrived:false,t0:flock.t};for(const q of flock.birds){q.state='fly';q.leaveAt=1e9}},1200);setTimeout(()=>{if(!flying)birdFlyAsk()},5000);return true}
+  setTimeout(()=>{flock.lead={b,pos:flock.centre.clone(),dare:0,nextDare:0,arrived:false,t0:flock.t};for(const q of flock.birds){q.state='fly';q.leaveAt=1e9}},1200);return true}
 function birdSpeak(){if(birdLead())return;if(talkOrb&&talkOrb!==BIRD_TALK)endTalk();talkOrb=BIRD_TALK;showCard(null);$('talk').hidden=false;$('talk').classList.add('birds');$('tkName').textContent='The black cockatoos';$('tkLog').innerHTML='';
   const roost=flock.birds.filter(b=>b.state==='perch').length>BIRDS*.4;
   if(!roost){addLog('orb fly','Fly with us.');if(!flying)setTimeout(()=>{endTalk();birdFlyAsk()},2500)}else{addLog('sys',BIRD_POEM.t+' \u00b7 Barcroft Boake');addLog('orb',BIRD_POEM.s[BIRD_POEM.verse%BIRD_POEM.s.length]);BIRD_POEM.verse++}
@@ -2531,7 +2542,7 @@ function frameBody(){
   if(started){const cp=$('compass');
     nextDist=target?tb:0;if(target){if(!compassHold)cp.hidden=false;$('cDist').textContent=Math.round(tb)+' m';
       let rel=Math.atan2(-(target.x-P.x),-(target.z-P.z))-P.yaw;rel=Math.atan2(Math.sin(rel),Math.cos(rel));$('arrow').style.transform=`rotate(${-rel}rad)`}
-    else cp.hidden=true}
+    else cp.hidden=true;stackAlerts()}
   listT+=dt;if(listT>.5){listT=0;updateList()}
 
   if(A.water!=null){const wl=A.water;
