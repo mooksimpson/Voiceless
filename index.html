@@ -159,6 +159,11 @@ kbd{font:600 11px var(--f-ui);background:#e6d7b8;border:1px solid #c7b18a;border
   transition:opacity .9s ease;color:#fbf3e1;text-shadow:0 2px 16px rgba(40,25,10,.6), 0 0 2px rgba(40,25,10,.5)}
 #arrive .after{font-family:var(--f-caps);letter-spacing:.1em;font-size:15px}
 #arrive p{margin:12px 0 0;font-size:17px;text-shadow:0 1px 6px rgba(255,248,230,.9)}
+#cheer{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 62%,rgba(255,220,120,.7),rgba(255,190,80,.25) 40%,transparent 66%)}
+#cheer.on{animation:cheer 3.4s ease-out}
+@keyframes cheer{0%{opacity:0}12%{opacity:1}35%{opacity:.75}55%{opacity:.95}100%{opacity:0}}
+.spark{position:fixed;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle,#fff6d0,#ffc84a 55%,transparent 70%);pointer-events:none;z-index:5;animation:spark 2.2s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes spark{0%{transform:translate(0,0) scale(.4);opacity:0}10%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(1.1);opacity:0}}
 #arrive h2{margin:6px 0 0;font-family:var(--f-display);font-weight:400;font-size:clamp(36px, 7vw, 66px);line-height:1;text-wrap:balance}
 
 #toast{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top, 0px));transform:translateX(-50%);
@@ -187,6 +192,7 @@ kbd{font:600 11px var(--f-ui);background:#e6d7b8;border:1px solid #c7b18a;border
 
 <canvas id="c" aria-label="Painterly 3D landscapes in the style of the Heidelberg School"></canvas>
 
+<div id="cheer" aria-hidden="true"></div>
 <div id="hud" class="panel folded" title="Show or hide the checkpoints">
   <div class="eyebrow" id="hudEyebrow">Eaglemont and Box Hill, c. 1889</div>
   <h1 id="hudTitle">Golden Summer</h1>
@@ -881,8 +887,10 @@ function makeFlock(c,cx,cz,N,spread,seed,siteId){const A=c.A,r=mulberry32(seed),
     c.anim((t,cam,dt)=>{dt=dt||.016;for(const q of sheep){
       const dx=P.x-q.x,dz=P.z-q.z,dp=Math.hypot(dx,dz)||1;q.timer-=dt;
       if(q.warn>0){q.warn-=dt;q.state=dp>6?'walk':'look';q.timer=3;q.tx=P.x-dx/dp*5;q.tz=P.z-dz/dp*5;if(dp<6.5&&q.warn>4)q.warn=4;
+        if(q.danceWait&&(dp<7.5||q.warn<=0)){q.danceWait=false;q.dance=6.5;q.warn=0}
         if(q.guide&&(dp<7.5||q.warn<=0)){const tx=q.guide;q.guide=null;guideSay(tx,new THREE.Vector3(q.x,A.height(q.x,q.z)+.8,q.z))}
         if(q.warn<=0){q.state='graze';q.timer=2}}
+      else if(q.dance>0){q.state='look';q.timer=1}
       else if(dp<9&&started)q.state='flee';
       else if(dp<28&&started&&q.state!=='flee'&&q.state!=='look'&&Math.random()<dt*.5){q.state='look';q.timer=3+Math.random()*4}
       if(q.state==='flee'){q.tx=q.x-dx/dp*6;q.tz=q.z-dz/dp*6;if(dp>16){q.state='graze';q.timer=2+Math.random()*4}}
@@ -898,7 +906,9 @@ function makeFlock(c,cx,cz,N,spread,seed,siteId){const A=c.A,r=mulberry32(seed),
       const down=q.state==='graze'?(Math.sin(t*.7+q.phase)>-.6?1:0):0;q.graze+=(down-q.graze)*Math.min(1,dt*2);
       q.head.rotation.x=lerp(-.25,1.15,q.graze)+(q.state==='graze'?Math.sin(t*5+q.phase)*.04*q.graze:0);
       q.head.position.y=lerp(.78,.55,q.graze);q.head.position.z=lerp(.58,.66,q.graze);q.sh.position.set(q.x,y+.05,q.z);
-      if(q.rig){q.wamt+=((moving?1:0)-q.wamt)*Math.min(1,dt*4);q.wph+=dt*(speed>1?13:6.5)*q.wamt;q.g.position.y=y;poseSheep(q.rig,q.wph,q.wamt,q.graze*(1-q.wamt),t)}}});return sheep}
+      if(q.rig){q.wamt+=((moving?1:0)-q.wamt)*Math.min(1,dt*4);q.wph+=dt*(speed>1?13:6.5)*q.wamt;q.g.position.y=y;poseSheep(q.rig,q.wph,q.wamt,q.graze*(1-q.wamt),t)}
+      if(q.dance>0){q.dance-=dt;const hop=Math.abs(Math.sin(t*8+q.phase));q.yaw+=dt*(Math.sin(t*1.7)>0?5:-5);q.g.rotation.y=q.yaw;q.g.rotation.z=Math.sin(t*8+q.phase)*.18;q.g.position.y+=hop*.5;q.graze=0;
+        if(Math.random()<dt*.9)baa(q.g.position,.7);if(q.dance<=0){q.g.rotation.z=0;q.state='graze';q.timer=2}}}});return sheep}
 
 /* ---------- animated sheep and horse (Quaternius, CC0), recoloured; lump sheep stay as the fallback ---------- */
 const MODELS={sheep:null,horse:null,wait:[]};
@@ -1492,7 +1502,7 @@ function buildBongs(c){const A=c.A;for(const b of A.bongs||[]){
   c.anim((t,cam,dt)=>{dt=dt||.016;wm.uniforms.uT.value=t;{const el=Math.sin((dayHour-6)/12*Math.PI),nk=smooth(.12,-.14,el);wm.uniforms.uNight.value=nk;glow.material.opacity=.1+nk*(.75+.12*Math.sin(t*.8+b.a));}g.position.y=b.L-1.3+Math.sin(t*.6+b.a)*.25;
     const dx=P.x-g.position.x,dz=P.z-g.position.z,want=Math.atan2(dx,dz);let dy=want-eyes.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));eyes.rotation.y+=dy*Math.min(1,dt*.7);
     const dpl=Math.hypot(dx,dz);if(dpl<260){ccT-=dt;if(ccT<=0){ball.visible=false;eyes.visible=false;cc.update(renderer,scene);ball.visible=true;eyes.visible=true;ccT=dpl<60?.5:3}}
-    if(!b.warned&&started&&dpl<b.R+42){b.warned=true;let best=null,bd=1e9;for(const q of b.flock||[]){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;best=q}}
+    if(!b.warned&&started&&dpl<b.R+42){b.warned=true;guideMark('bong');let best=null,bd=1e9;for(const q of b.flock||[]){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;best=q}}
       if(best){best.warn=30;baa(new THREE.Vector3(best.x,A.height(best.x,best.z)+1,best.z),.95)}
       endTalk();sheepSay(BONG_LINES[Math.random()*BONG_LINES.length|0]);if(sheepCardAt)sheepCardAt.t+=5000}})}}
 /* the pull: starts 25 m out, your legs lose power as it strengthens. Sprint hard and you can get away from the edge; dawdle and it has you */
@@ -2171,7 +2181,20 @@ function guideStep(dt){if(!started||travelling||tun.on||inOrb||bongDeath)return;
   if(!rem){GUIDE[n[0]]=1;guideSave()}guideCool=rem?150:40;
   if(best&&!(flying&&P.y-A.height(P.x,P.z)>12)){best.guide=n[1];best.warn=Math.min(25,6+bd/1.8);baa(new THREE.Vector3(best.x,A.height(best.x,best.z)+.8,best.z),.95)}
   else guideSay(n[1],null)}
-function allDoneSay(){if(found.size>=TOTAL&&!flewBirds){sheepSay("You've found every checkpoint. One more thing: click on the black cockatoos, press F and go fly with them.");return}if(found.size>=TOTAL){$('shText').textContent='';sheepSay("You've completed the checkpoints. Feel free just to wander around and make paintings. Maybe send one to a friend.")}else{sheepSay("Let's go to the next painting. Ready to go?",true);$('sheepCard').querySelector('h2').textContent='Baaa.'}}
+function cheer(){const c=$('cheer');c.classList.remove('on');void c.offsetWidth;c.classList.add('on');
+  for(let k=0;k<26;k++){const e=document.createElement('div');e.className='spark';const a=Math.random()*TAU,r=140+Math.random()*320;e.style.left=(innerWidth/2+(Math.random()-.5)*80)+'px';e.style.top=(innerHeight*.6+(Math.random()-.5)*60)+'px';
+    e.style.setProperty('--dx',Math.cos(a)*r+'px');e.style.setProperty('--dy',(Math.sin(a)*r*.7-90)+'px');e.style.animationDelay=(Math.random()*.5)+'s';document.body.appendChild(e);setTimeout(()=>e.remove(),3000)}
+  let best=null,bd=90;for(const q of A.allSheep||[]){if(q.g.userData.bong)continue;const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;best=q}}
+  if(best){if(bd<9){best.dance=6.5}else{best.danceWait=true;best.warn=Math.min(14,4+bd/2.4)}}
+  for(let k=0;k<3;k++)setTimeout(()=>baa(null,.8),k*380)}
+function leftToDo(){const L=[];if(!GUIDE.orb)L.push('talk to the spheres');if(!flewBirds)L.push('fly with the black cockatoos');if(!GUIDE.bong)L.push('find the billabong (and watch out for it)');
+  if(!GUIDE.sheep)L.push('have a yarn with the sheep');if(!paintings.length)L.push('make a painting with P');return L}
+function allDoneSay(fresh){if(fresh)cheer();
+  if(found.size>=TOTAL){const L=leftToDo(),list=L.length>1?L.slice(0,-1).join(', ')+' and '+L[L.length-1]:L[0];
+    sheepSay(fresh?(L.length?"Well done! That's every checkpoint in every painting. Keep exploring: "+list+'.':"Well done! Every checkpoint, every painting. Wander about and make paintings. Maybe send one to a friend.")
+      :(L.length?'Keep exploring: '+list+'.':"You've done the lot. Wander about and make paintings. Maybe send one to a friend."));$('sheepCard').querySelector('h2').textContent=fresh?'Baaa!':'Baa.';return}
+  sheepSay("Well done, that's all three checkpoints! On to the next painting, or keep cruising?",true);$('sheepCard').querySelector('h2').textContent=fresh?'Baaa!':'Baa.';$('shGo').textContent='Next painting';$('shStay').textContent='Keep cruising'}
+
 
 /* ================= a whole day in ten minutes ================= */
 let dayHour=11,dayFrozen=false;
@@ -2476,7 +2499,7 @@ function frameBody(){
   for(const p of allPoints()){const d=Math.hypot(p.x-P.x,p.z-P.z);if(d<p.r+(p.custom?0:5)&&d<best){best=d;near=p}
     if(!found.has(key(p))&&!p.custom&&d<tb){tb=d;target=p}}
   if(started&&!travelling){if(near&&!near.custom&&!found.has(key(near))){found.add(key(near));updateList();siteFound();TRK(found.size>=TOTAL?'finished':'found');const sp=new THREE.Vector3(near.x,A.height(near.x,near.z)+1,near.z);baa(sp,.85);setTimeout(()=>baa(sp,.6),700);let told=false;try{told=localStorage.getItem('gs-sheep-tips')}catch(e){}if(!told){sheepSay('Click us for tips.');try{localStorage.setItem('gs-sheep-tips','1')}catch(e){}}
-      if(A.sites.every(q=>found.has(A.id+':'+q.id))&&!A.leaving){A.leaving=true;const Ar=A;setTimeout(()=>{Ar.leaving=false;if(A===Ar&&!tun.on){baa(null,.9);allDoneSay()}},2600)}}
+      if(A.sites.every(q=>found.has(A.id+':'+q.id))&&!A.leaving){A.leaving=true;const Ar=A;setTimeout(()=>{Ar.leaving=false;if(A===Ar&&!tun.on){baa(null,.9);allDoneSay(true)}},2600)}}
     if(!talkOrb)showCard(near&&near.custom?near:null)}
   if(sheepCardAt&&(Math.hypot(P.x-sheepCardAt.x,P.z-sheepCardAt.z)>25||performance.now()-sheepCardAt.t>20000))sheepHide();
   if(started){const cp=$('compass');
