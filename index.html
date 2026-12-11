@@ -5,9 +5,21 @@
    a visible message instead of a blank screen when something breaks, and full screen on start. */
 (function(){
   var q=location.search, ua=navigator.userAgent||'';
-  var xbox=/Xbox/i.test(ua);
-  var lite=/[?&]lite\b/.test(q)||(xbox&&!/[?&]full\b/.test(q));
-  var TV=window.TV={xbox:xbox,lite:lite,noGL:false};
+  var TV=window.TV={xbox:false,lite:false,noGL:false,gl2:false,renderer:''};
+  /* test the 3D graphics once: which version works, and what the graphics chip calls itself */
+  try{var c=document.createElement('canvas'),gl=c.getContext('webgl2');TV.gl2=!!gl;if(!gl)gl=c.getContext('webgl');
+    if(!gl)TV.noGL=true;else{var di=gl.getExtension('WEBGL_debug_renderer_info');
+      TV.renderer=String(gl.getParameter(di?di.UNMASKED_RENDERER_WEBGL:gl.RENDERER)||'');
+      var x=gl.getExtension('WEBGL_lose_context');if(x)x.loseContext()}}catch(e){TV.noGL=true}
+  var store={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},
+    set:function(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+  if(/[?&]xbox\b/.test(q))store.set('tvXbox','1');
+  var xbox=TV.xbox=/Xbox/i.test(ua)||/Xbox/i.test(TV.renderer)||store.get('tvXbox')=='1';
+  /* ?full turns light graphics off for good on this device, ?lite turns them on; a crash also turns them on */
+  if(/[?&]full\b/.test(q))store.set('tvLite',null);
+  if(/[?&]lite\b/.test(q))store.set('tvLite','1');
+  TV.lite=!/[?&]full\b/.test(q)&&(/[?&]lite\b/.test(q)||xbox||store.get('tvLite')=='1');
+  TV.rememberLite=function(){store.set('tvLite','1')};
   var shown={};
   TV.fail=function(msg,sticky){
     if(shown[msg])return; shown[msg]=1;
@@ -24,12 +36,11 @@
   addEventListener('error',function(e){if(!e||!e.message)return;
     TV.fail('Something broke: '+e.message+(e.filename?' ('+String(e.filename).split('/').pop().split('?')[0]+' line '+e.lineno+')':''))});
   addEventListener('unhandledrejection',function(e){var r=e&&e.reason;TV.fail('Something broke: '+(r&&r.message||r))});
-  try{var c=document.createElement('canvas'),gl=c.getContext('webgl2')||c.getContext('webgl');
-    if(!gl)TV.noGL=true;else{var x=gl.getExtension('WEBGL_lose_context');if(x)x.loseContext()}}catch(e){TV.noGL=true}
-  if(TV.noGL)TV.fail('This browser could not start 3D graphics (WebGL is off or not supported), so the game cannot draw.',true);
+  if(TV.noGL){TV.rememberLite();}
+  if(TV.noGL)TV.fail('This browser could not start 3D graphics, so the game cannot draw. If the game crashed here before, the browser blocks 3D for this site until it restarts: close the browser completely and open it again. On Xbox: press the Xbox button, highlight Edge, press \u2630 Menu and choose Quit.'+(xbox?'':' (Not recognised as an Xbox.)'),true);
   /* watch a canvas for the graphics chip giving up */
-  TV.watchCanvas=function(cv){cv.addEventListener('webglcontextlost',function(e){e.preventDefault();
-    TV.fail('The graphics gave up (WebGL context lost). Reload the page'+(TV.lite?'.':', or add ?lite to the address for lighter graphics.'),true)})};
+  TV.watchCanvas=function(cv){cv.addEventListener('webglcontextlost',function(e){e.preventDefault();TV.rememberLite();
+    TV.fail('The graphics gave up (WebGL context lost). Reload the page; it will use lighter graphics next time.',true)})};
   TV.fullscreen=function(){var d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;
     if(!f||document.fullscreenElement||document.webkitFullscreenElement)return;
     try{var p=f.call(d,{navigationUI:'hide'});if(p&&p.catch)p.catch(function(){})}catch(e){}};
@@ -321,7 +332,7 @@ kbd{font:600 11px var(--f-ui);background:#e6d7b8;border:1px solid #c7b18a;border
     <li><kbd>&#9776;</kbd> Menu to travel &middot; D-pad left/right for the next or last painting</li>
     <li>View paints the scene &middot; D-pad up music &middot; D-pad down holds the light</li>
   </ul>
-  <p class="xb" hidden>On Xbox: press A on Start walking while the controller still moves a pointer, to go full screen with sound. Then hold the &#9776; Menu button and choose &ldquo;Use game controls&rdquo; so the sticks walk and look, and B doesn't go back a page. If it isn't full screen, hold the View button.</p>
+  <p class="xb">On Xbox: press A on Start walking while the controller still moves a pointer, to go full screen with sound. Then hold the &#9776; Menu button and choose &ldquo;Use game controls&rdquo; so the sticks walk and look, and B doesn't go back a page. If it isn't full screen, hold the View button.</p>
   <div><button id="bStart" class="primary" type="button">Start walking<span class="padk"> (press A)</span></button></div>
 </section>
 
@@ -1949,7 +1960,7 @@ const TRK=(()=>{const on=location.protocol==='https:'&&!/claude\.(ai|site)|claud
   setInterval(()=>{if(started&&!document.hidden)send('beat')},30000);
   addEventListener('pagehide',()=>send('end',true));document.addEventListener('visibilitychange',()=>{if(document.hidden)send('hide',true)});
   setTimeout(()=>send('open'),1500);return send})();
-if(window.TV&&TV.xbox){document.body.classList.add('pad');$('intro').querySelector('.xb').hidden=false}
+if(window.TV&&TV.xbox)document.body.classList.add('pad');
 $('bStart').onclick=()=>{if(window.TV)TV.fullscreen();TRK('start');started=true;audio();loadSounds();musicTo(A.id);$('intro').hidden=true;showArrive();compassIntro()};
 $('bCopy').onclick=()=>{const data=JSON.stringify(stories.map(({id,area,x,z,title,body})=>({id,area,x,z,title,body})),null,2);
   const fallback=()=>{$('jsonOut').value=data;$('jsonPanel').hidden=false;$('jsonOut').select()};
