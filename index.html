@@ -1,5 +1,46 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Golden Summer Walk</title>
+<script>
+/* TV and Xbox helpers: lighter graphics on Xbox (add ?full to force full graphics, ?lite to force light),
+   a visible message instead of a blank screen when something breaks, and full screen on start. */
+(function(){
+  var q=location.search, ua=navigator.userAgent||'';
+  var xbox=/Xbox/i.test(ua);
+  var lite=/[?&]lite\b/.test(q)||(xbox&&!/[?&]full\b/.test(q));
+  var TV=window.TV={xbox:xbox,lite:lite,noGL:false};
+  var shown={};
+  TV.fail=function(msg,sticky){
+    if(shown[msg])return; shown[msg]=1;
+    var add=function(){
+      var b=document.getElementById('tvErr');
+      if(!b){b=document.createElement('div');b.id='tvErr';b.setAttribute('role','alert');
+        b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:99999;max-width:min(720px,calc(100vw - 28px));background:#7a2418;color:#fbf3e1;font:500 16px/1.4 Georgia,serif;padding:10px 16px;box-shadow:0 6px 20px rgba(0,0,0,.35);white-space:pre-line';
+        document.body.appendChild(b)}
+      b.textContent=(b.textContent?b.textContent+'\n':'')+msg;
+      if(!sticky){clearTimeout(TV._t);TV._t=setTimeout(function(){b.remove()},25000)}
+    };
+    if(document.body)add(); else addEventListener('DOMContentLoaded',add);
+  };
+  addEventListener('error',function(e){if(!e||!e.message)return;
+    TV.fail('Something broke: '+e.message+(e.filename?' ('+String(e.filename).split('/').pop().split('?')[0]+' line '+e.lineno+')':''))});
+  addEventListener('unhandledrejection',function(e){var r=e&&e.reason;TV.fail('Something broke: '+(r&&r.message||r))});
+  try{var c=document.createElement('canvas'),gl=c.getContext('webgl2')||c.getContext('webgl');
+    if(!gl)TV.noGL=true;else{var x=gl.getExtension('WEBGL_lose_context');if(x)x.loseContext()}}catch(e){TV.noGL=true}
+  if(TV.noGL)TV.fail('This browser could not start 3D graphics (WebGL is off or not supported), so the game cannot draw.',true);
+  /* watch a canvas for the graphics chip giving up */
+  TV.watchCanvas=function(cv){cv.addEventListener('webglcontextlost',function(e){e.preventDefault();
+    TV.fail('The graphics gave up (WebGL context lost). Reload the page'+(TV.lite?'.':', or add ?lite to the address for lighter graphics.'),true)})};
+  TV.fullscreen=function(){var d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;
+    if(!f||document.fullscreenElement||document.webkitFullscreenElement)return;
+    try{var p=f.call(d,{navigationUI:'hide'});if(p&&p.catch)p.catch(function(){})}catch(e){}};
+  /* frame-rate watch: if it runs badly for a few seconds, call slow() once so the game can lighten itself */
+  TV.watchSpeed=function(slow){var last=0,acc=0,n=0,bad=0,done=false,t0=performance.now();
+    function f(t){if(done)return;if(last){var dt=t-last;if(t-t0>4000&&!document.hidden){acc+=dt;n++;
+      if(acc>2000){var fps=1000*n/acc;bad=fps<24?bad+1:0;acc=0;n=0;if(bad>=2){done=true;slow();return}}}}
+      last=t;requestAnimationFrame(f)}
+    requestAnimationFrame(f)};
+})();
+</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -142,6 +183,9 @@ button.primary{background:var(--lid);color:var(--cream);font-size:15px;padding:1
   width:min(480px, calc(100vw - 28px));max-height:calc(100vh - 28px);overflow:auto;padding:20px 22px 22px;display:grid;gap:10px}
 #intro h2{margin:0;font-family:var(--f-display);font-weight:400;font-size:44px;line-height:.95}
 #intro p{margin:0;font-family:var(--f-display);font-size:18px;line-height:1.38}
+.padk{display:none}body.pad .padk{display:inline}body.pad .kbk{display:none}
+#intro ul.padk{display:none}body.pad #intro ul.padk{display:grid}
+#intro .xb{font-size:13px;font-style:italic;color:var(--ink-soft)}
 #intro ul{margin:2px 0 4px;padding:0;list-style:none;display:grid;gap:3px;font-size:13px;color:var(--ink-soft)}
 kbd{font:600 11px var(--f-ui);background:#e6d7b8;border:1px solid #c7b18a;border-radius:2px;padding:1px 5px;color:var(--umber)}
 
@@ -238,7 +282,7 @@ kbd{font:600 11px var(--f-ui);background:#e6d7b8;border:1px solid #c7b18a;border
 <aside id="talk" class="panel" hidden>
   <div class="after" id="tkName">The sphere</div>
   <div id="tkLog" aria-live="polite"></div>
-  <div class="tkHint">Click any sphere here to hear more of the poem · tap this card or walk to leave</div>
+  <div class="tkHint"><span class="kbk">Click any sphere here to hear more of the poem · tap this card or walk to leave</span><span class="padk">Press X on any sphere here to hear more of the poem · walk to leave</span></div>
 </aside>
 
 <div id="padDot" hidden style="position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:rgba(255,248,230,.85);box-shadow:0 0 0 1.5px rgba(60,40,25,.6);z-index:40;pointer-events:none"></div>
@@ -261,8 +305,8 @@ kbd{font:600 11px var(--f-ui);background:#e6d7b8;border:1px solid #c7b18a;border
   <div class="eyebrow">Plein air country, 1886 to 1904</div>
   <h2>Golden Summer</h2>
   <p><b>Wander around and find the checkpoints.</b> Each painting has three, marked with flags. Find all three and you move on to the next painting: Streeton's paddocks, Roberts' Bailed Up, McCubbin's The Pioneer and the granite pool In a Corner on the Macintyre.</p>
-  <p>On the way, talk to the sheep and the giant mirror spheres (click on them), and fly with the black cockatoos. The sheep will help you out if you get stuck.</p>
-  <ul>
+  <p>On the way, talk to the sheep and the giant mirror spheres (<span class="kbk">click on them</span><span class="padk">aim the dot in the middle of the screen at one and press X</span>), and fly with the black cockatoos. The sheep will help you out if you get stuck.</p>
+  <ul class="kbk">
     <li><kbd>F</kbd> or the Fly button to fly: walk the way you look · <kbd>Space</kbd> climb · <kbd>Z</kbd> sink</li>
     <li>Drag or arrow keys to look · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk · <kbd>Shift</kbd> to hurry</li>
     <li><kbd>M</kbd> or <kbd>1</kbd>–<kbd>4</kbd> to travel · click a found site in the list to jump to it</li>
@@ -270,7 +314,15 @@ kbd{font:600 11px var(--f-ui);background:#e6d7b8;border:1px solid #c7b18a;border
     <li><kbd>H</kbd> shadows · <kbd>N</kbd> music · <kbd>T</kbd> hold the light · <kbd>P</kbd> paint the scene</li>
     <li>On a phone: left thumb walks, right thumb looks</li>
   </ul>
-  <div><button id="bStart" class="primary" type="button">Start walking</button></div>
+  <ul class="padk">
+    <li>Left stick walk &middot; right stick look &middot; LB, RB or RT hurry</li>
+    <li><kbd>Y</kbd> fly: walk the way you look &middot; <kbd>A</kbd> climb &middot; <kbd>B</kbd> sink</li>
+    <li><kbd>X</kbd> talk to whatever the dot is on: sheep, spheres, cockatoos</li>
+    <li><kbd>&#9776;</kbd> Menu to travel &middot; D-pad left/right for the next or last painting</li>
+    <li>View paints the scene &middot; D-pad up music &middot; D-pad down holds the light</li>
+  </ul>
+  <p class="xb" hidden>On Xbox: press A on Start walking while the controller still moves a pointer, to go full screen with sound. Then hold the &#9776; Menu button and choose &ldquo;Use game controls&rdquo; so the sticks walk and look, and B doesn't go back a page. If it isn't full screen, hold the View button.</p>
+  <div><button id="bStart" class="primary" type="button">Start walking<span class="padk"> (press A)</span></button></div>
 </section>
 
 <form id="storyForm" class="panel" hidden>
@@ -343,8 +395,10 @@ function segDist(px,pz,ax,az,bx,bz){const vx=bx-ax,vz=bz-az,t=Math.max(0,Math.mi
 
 /* ================= renderer ================= */
 const canvas=$('c');
+const LITE=!!(window.TV&&TV.lite);let lowGfx=LITE;   /* lighter graphics for the Xbox and slow machines */
 const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
-const DPR=Math.min(window.devicePixelRatio||1,1.25);
+if(window.TV)TV.watchCanvas(canvas);
+const DPR=LITE?Math.min(1,1280/Math.max(1,window.innerWidth)):Math.min(window.devicePixelRatio||1,1.25);
 renderer.setPixelRatio(DPR);
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(62,1,0.3,5000);
@@ -695,7 +749,7 @@ function placeOrbs(c){for(let[id,t,dx,dz]of ORB_LAYOUT[c.A.id]||[]){const s=c.si
   if(c.A.id==='summer'&&id==='easel'){const o=orbs[orbs.length-1];o.drawIn=true;o.rot=881.6*Math.PI/180}
 }}
 function mirrorOrb(c,x,z,R,clear,name){
-  const A=c.A,crt=new THREE.WebGLCubeRenderTarget(R>14?512:256,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});
+  const A=c.A,crt=new THREE.WebGLCubeRenderTarget(LITE?128:R>14?512:256,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});
   const cam=new THREE.CubeCamera(.5,4000,crt);cam.children.forEach(k=>k.layers.enable(1));
   let gmax=-1e9;for(let i=0;i<24;i++){const a=i/24*TAU;for(const f of[0,.45,.85]){const h=A.height(x+Math.cos(a)*R*f,z+Math.sin(a)*R*f);if(h>gmax)gmax=h}}
   if(A.water!=null)gmax=Math.max(gmax,A.water);
@@ -772,8 +826,8 @@ function orbStep(o,t,camPos,dt){
   const k=Math.min(1,dt*(o.state==='talk'?3:1.1));o.look+=d*k;o.eyes.rotation.y=o.look;
   const pt=Math.atan2(g.position.y-ly,Math.hypot(lx-g.position.x,lz-g.position.z));o.tilt+=(Math.max(-.6,Math.min(1.1,pt-.44))-o.tilt)*k;o.eyes.rotation.x=o.tilt;
   const bl=Math.sin(t*.55+o.seed)>.992?.15:1;o.beads.forEach(b=>b.scale.y=bl)}
-let cubeI=0;
-function cubeStep(){const list=orbs.filter(o=>o.A===A&&Math.hypot(o.pos.x-P.x,o.pos.z-P.z)<500);if(!list.length)return;
+let cubeI=0,cubeSkip=false;
+function cubeStep(){if(lowGfx&&(cubeSkip=!cubeSkip))return;const list=orbs.filter(o=>o.A===A&&Math.hypot(o.pos.x-P.x,o.pos.z-P.z)<500);if(!list.length)return;
   const o=list[Math.floor(cubeI/6)%list.length],f=cubeI%6;cubeI++;
   o.cam.position.copy(o.g.position);o.cam.updateMatrixWorld(true);o.g.visible=false;sky.position.copy(o.cam.position);
   renderer.setRenderTarget(o.crt,f);renderer.render(scene,o.cam.children[f]);o.g.visible=true;sky.position.copy(camera.position)}
@@ -1736,7 +1790,7 @@ const passB=new THREE.ShaderMaterial({uniforms:{tDiffuse:{value:null},uRes:{valu
       gl_FragColor=vec4(col,1.);}`});
 const postScene=new THREE.Scene(),postQuad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),passA);postScene.add(postQuad);
 const postCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
-const SHS=2048,shadowRT=new THREE.WebGLRenderTarget(SHS,SHS,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
+const SHS=LITE?1024:2048,shadowRT=new THREE.WebGLRenderTarget(SHS,SHS,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
 shadowRT.depthTexture=new THREE.DepthTexture(SHS,SHS);shadowRT.depthTexture.type=THREE.UnsignedIntType;
 const shadowDummy=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);shadowDummy.needsUpdate=true;
 const sunCam=new THREE.OrthographicCamera(-125,125,125,-125,1,1000);let shadowsOn=true,shFrame=0;
@@ -1758,10 +1812,12 @@ const passW=new THREE.ShaderMaterial({uniforms:{tDiffuse:{value:null},uW:{value:
     gl_FragColor=vec4(col,1.);}`});
 function runPass(mat,tex,target){mat.uniforms.tDiffuse.value=tex;postQuad.material=mat;renderer.setRenderTarget(target);renderer.render(postScene,postCam)}
 
-function resize(){const w=window.innerWidth,h=window.innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
-  const v=new THREE.Vector2();renderer.getDrawingBufferSize(v);rt.setSize(v.x,v.y);rt2.setSize(v.x,v.y);rtW.setSize(v.x,v.y);reflRT.setSize(Math.max(2,v.x>>1),Math.max(2,v.y>>1));
+function resize(){const w=window.innerWidth,h=window.innerHeight;if(lowGfx)renderer.setPixelRatio(Math.min(1,1280/Math.max(1,w)));renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+  const v=new THREE.Vector2();renderer.getDrawingBufferSize(v);rt.setSize(v.x,v.y);rt2.setSize(v.x,v.y);rtW.setSize(v.x,v.y);reflRT.setSize(Math.max(2,v.x>>(lowGfx?2:1)),Math.max(2,v.y>>(lowGfx?2:1)));
   passA.uniforms.uRes.value.copy(v);passB.uniforms.uRes.value.copy(v);passB.uniforms.uDpr.value=renderer.getPixelRatio()}
 window.addEventListener('resize',resize);resize();
+/* if full graphics run badly, drop to the lighter settings once */
+if(!LITE&&window.TV)TV.watchSpeed(()=>{lowGfx=true;resize();toast('Switched to lighter graphics so it runs smoothly')});
 
 let paintOn=true,paintAmt=1;
 const STYLES=['Impressionist','Watercolour','Pointillist','Pastel','Gouache'];let paintStyle=0;
@@ -1893,7 +1949,8 @@ const TRK=(()=>{const on=location.protocol==='https:'&&!/claude\.(ai|site)|claud
   setInterval(()=>{if(started&&!document.hidden)send('beat')},30000);
   addEventListener('pagehide',()=>send('end',true));document.addEventListener('visibilitychange',()=>{if(document.hidden)send('hide',true)});
   setTimeout(()=>send('open'),1500);return send})();
-$('bStart').onclick=()=>{TRK('start');started=true;audio();loadSounds();musicTo(A.id);$('intro').hidden=true;showArrive();compassIntro()};
+if(window.TV&&TV.xbox){document.body.classList.add('pad');$('intro').querySelector('.xb').hidden=false}
+$('bStart').onclick=()=>{if(window.TV)TV.fullscreen();TRK('start');started=true;audio();loadSounds();musicTo(A.id);$('intro').hidden=true;showArrive();compassIntro()};
 $('bCopy').onclick=()=>{const data=JSON.stringify(stories.map(({id,area,x,z,title,body})=>({id,area,x,z,title,body})),null,2);
   const fallback=()=>{$('jsonOut').value=data;$('jsonPanel').hidden=false;$('jsonOut').select()};
   try{navigator.clipboard.writeText(data).then(()=>toast('Stories copied as JSON'),fallback)}catch(e){fallback()}};
@@ -2056,7 +2113,7 @@ document.addEventListener('pointerdown',e=>{if(e.target===canvas)return;if(!$('c
 const pad={x:0,y:0,on:false,prev:[],held:new Set()};
 function pollPad(dt){const gps=navigator.getGamepads?[...navigator.getGamepads()].filter(Boolean):[];const g=gps[0];
   if(!g){if(pad.on){pad.on=false;$('padDot').hidden=true;for(const k of pad.held)keys.delete(k);pad.held.clear()}pad.x=pad.y=0;return}
-  if(!pad.on){pad.on=true;$('padDot').hidden=false;toast('Controller connected')}
+  if(!pad.on){pad.on=true;$('padDot').hidden=false;document.body.classList.add('pad');toast('Controller connected')}
   const dz=v=>Math.abs(v)<.16?0:(v-Math.sign(v)*.16)/.84,ax=g.axes;pad.x=dz(ax[0]||0);pad.y=dz(ax[1]||0);
   const lx=dz(ax[2]||0),ly=dz(ax[3]||0);if(started&&!mapOpen&&!travelling){P.yaw-=lx*Math.abs(lx)*2.6*dt;P.pitch=Math.max(-1.2,Math.min(1.1,P.pitch-ly*Math.abs(ly)*1.8*dt))}
   const b=i=>!!(g.buttons[i]&&(g.buttons[i].pressed||g.buttons[i].value>.5)),tap=i=>b(i)&&!pad.prev[i];
@@ -2175,7 +2232,8 @@ const SHEEP_FACTS={
 const SHEEP_DONE=["Naaaah yeah.","Yeah baaa.","Baaa."];
 let sheepTip=0,sheepCardAt=null;
 let sheepGoAct=null;
-function sheepSay(text,go){sheepGoAct=null;$('shGo').textContent='Go';const c=$('sheepCard');c.querySelector('.after').textContent='A sheep';c.querySelector('h2').textContent='Baa.';$('shText').style.whiteSpace='';c.classList.remove('horse','birds');$('shText').textContent=text;$('shGo').hidden=!go;$('shStay').textContent=go?'Not yet':'Thanks';c.hidden=false;
+function padWords(t){if(!pad.on||typeof t!=='string')return t;return t.replace(/\bClick us\b/g,'Aim the dot at us and press X').replace(/\bClick on\b/g,'Aim the dot and press X on').replace(/\bclick on\b/g,'aim the dot and press X on').replace(/press P, or Paint scene/g,'press View').replace(/\bpress P\b/g,'press View').replace(/\bpress F\b/g,'press Y').replace(/\bPress F\b/g,'Press Y')}
+function sheepSay(text,go){text=padWords(text);sheepGoAct=null;$('shGo').textContent='Go';const c=$('sheepCard');c.querySelector('.after').textContent='A sheep';c.querySelector('h2').textContent='Baa.';$('shText').style.whiteSpace='';c.classList.remove('horse','birds');$('shText').textContent=text;$('shGo').hidden=!go;$('shStay').textContent=go?'Not yet':'Thanks';c.hidden=false;
   c.style.animation='none';void c.offsetWidth;c.style.animation='';sheepCardAt={x:P.x,z:P.z,t:performance.now()}}
 let horseVerse=0;
 const HORSE_LINES=['Yeah nah.','We\'re not here to fuck spiders.','Nah yeah.','Have a squiz at the rest of the place.','Go fly with those cockatoos and see what they have to say.'];let horseLine=0,horseDoneLast=0;
@@ -2567,7 +2625,7 @@ function frameBody(){
   else if(inOrb){starCam.aspect=camera.aspect;starCam.fov=camera.fov;starCam.near=.02;starCam.updateProjectionMatrix();starCam.rotation.set(P.pitch,P.yaw,0);const R=inOrb.R,op=inOrb.g.position;orbStars.scale.setScalar(R);starCam.position.set(P.x-op.x,P.y-op.y,P.z-op.z);farStars.position.copy(starCam.position);renderer.setRenderTarget(rt);renderer.render(starScene,starCam)}
   else{renderer.setRenderTarget(rt);renderer.render(scene,camera)}
   let srcT=rt.texture;if(wob.t<wob.dur){const u=wob.t/wob.dur;passW.uniforms.uW.value=Math.pow(Math.sin(Math.PI*u),1.5);passW.uniforms.uT.value=wob.t*6;runPass(passW,rt.texture,rtW);srcT=rtW.texture}
-  if(paintOn){runPass(passA,srcT,rt2);runPass(passB,rt2.texture,null)}else runPass(passB,srcT,null);
+  if(paintOn&&!lowGfx){runPass(passA,srcT,rt2);runPass(passB,rt2.texture,null)}else runPass(passB,srcT,null);
   if(paintReq){paintReq=false;capturePainting()}
   if(isFinite(P.x)&&isFinite(P.y)&&isFinite(P.z)&&isFinite(P.vy)){lastGood.x=P.x;lastGood.y=P.y;lastGood.z=P.z}else{P.x=lastGood.x;P.y=lastGood.y;P.z=lastGood.z;P.vy=0}
   if(!isFinite(P.yaw))P.yaw=0;if(!isFinite(P.pitch))P.pitch=0;
