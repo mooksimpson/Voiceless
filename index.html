@@ -182,6 +182,7 @@ button.primary{background:var(--lid);color:var(--cream);font-size:15px;padding:1
 #talk-input{flex:1;min-width:0;font:16px/1.3 var(--f-display);color:var(--umber);background:#fffaf0;border:1px solid #c7b18a;border-radius:2px;padding:8px 10px;-webkit-user-select:text;user-select:text}
 #sheepCard{position:fixed;left:50%;bottom:calc(14vh + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);width:min(440px, calc(100vw - 28px));padding:14px 18px 16px;display:grid;gap:6px;animation:rise .35s ease-out;cursor:pointer}
 #sheepCard .after{font-family:var(--f-caps);font-size:13px;letter-spacing:.06em;color:#7a5320}#sheepCard h2{margin:0;font-family:var(--f-display);font-weight:400;font-size:30px;line-height:1}
+button.padFocus{outline:3px solid #ffd76a;outline-offset:3px;box-shadow:0 0 0 6px rgba(255,215,106,.35)}
 #sheepCard.birds{background:#0e0c0b;border-color:#0e0c0b;color:#e8c46a}#sheepCard.birds .after{color:#b8913f}#sheepCard.birds h2,#sheepCard.birds p{color:#f0cf74}
 #sheepCard.birds button{background:transparent;color:#f0cf74;border-color:#c9a24a}#sheepCard.birds button.primary{background:#d9b25a;color:#0e0c0b;border-color:#d9b25a}
 #sheepCard p{margin:2px 0 0;font-family:var(--f-display);font-size:20px;line-height:1.3}#sheepCard .row{display:flex;gap:8px;margin-top:6px}
@@ -326,8 +327,8 @@ kbd{font:600 11px var(--f-ui);background:#e6d7b8;border:1px solid #c7b18a;border
     <li>Left stick walk &middot; right stick look &middot; LB, RB or RT hurry</li>
     <li><kbd>Y</kbd> fly: walk the way you look &middot; <kbd>A</kbd> climb &middot; <kbd>B</kbd> sink</li>
     <li><kbd>X</kbd> talk to whatever the dot is on: sheep, spheres, cockatoos</li>
-    <li><kbd>&#9776;</kbd> Menu to travel &middot; D-pad left/right for the next or last painting</li>
-    <li>View paints the scene &middot; D-pad up music &middot; D-pad down holds the light</li>
+    <li><kbd>&#9776;</kbd> Menu to travel &middot; D-pad moves between the on-screen buttons, A presses the highlighted one</li>
+    <li>View paints the scene &middot; B closes a card</li>
   </ul>
   <p class="xb">On Xbox: press A on Start walking while the controller still moves a pointer, to go full screen with sound. Then hold the &#9776; Menu button and choose &ldquo;Use game controls&rdquo; so the sticks walk and look, and B doesn't go back a page. If it isn't full screen, hold the View button.</p>
   <div><button id="bStart" class="primary" type="button">Start walking<span class="padk"> (press A)</span></button></div>
@@ -2119,6 +2120,17 @@ function closePoemCard(){if(!$('card').hidden)$('card').hidden=true}
 document.addEventListener('pointerdown',e=>{if(e.target===canvas)return;if(!$('card').contains(e.target))closePoemCard();if(!$('talk').contains(e.target)&&!$('talk').hidden)endTalk()},true);
 /* ---------- game controller (Xbox, PlayStation, Switch Pro and the like) ---------- */
 const pad={x:0,y:0,on:false,prev:[],held:new Set()};
+let padFocus=null,padFocusT=0;
+function padButtons(){return[...document.querySelectorAll('button')].filter(e=>{if(e.disabled||e.hidden||e.closest('[hidden]'))return false;const r=e.getBoundingClientRect();if(r.width<4||r.height<4)return false;
+  const cs=getComputedStyle(e);return cs.display!=='none'&&cs.visibility!=='hidden'&&+cs.opacity>.1&&r.bottom>0&&r.top<innerHeight})}
+function padMove(dir){const L=padButtons();if(!L.length)return;const cur=L.includes(padFocus)?padFocus:null;let next=null;
+  if(!cur){next=L.find(e=>e.closest('#sheepCard,#card,#travel,#intro'))||L[L.length-1]}
+  else{const c=cur.getBoundingClientRect(),cx=c.left+c.width/2,cy=c.top+c.height/2;let bd=1e9;
+    for(const e of L){if(e===cur)continue;const r=e.getBoundingClientRect(),dx=r.left+r.width/2-cx,dy=r.top+r.height/2-cy;
+      const ok=dir==='l'?dx<-4:dir==='r'?dx>4:dir==='u'?dy<-4:dy>4;if(!ok)continue;const d=(dir==='l'||dir==='r')?Math.abs(dx)+Math.abs(dy)*3:Math.abs(dy)+Math.abs(dx)*.6;if(d<bd){bd=d;next=e}}
+    if(!next){const i=L.indexOf(cur);next=L[(i+((dir==='r'||dir==='d')?1:L.length-1))%L.length]}}
+  if(padFocus)padFocus.classList.remove('padFocus');padFocus=next;padFocus.classList.add('padFocus');padFocusT=6}
+function padClear(){if(padFocus)padFocus.classList.remove('padFocus');padFocus=null}
 function pollPad(dt){const gps=navigator.getGamepads?[...navigator.getGamepads()].filter(Boolean):[];const g=gps[0];
   if(!g){if(pad.on){pad.on=false;$('padDot').hidden=true;for(const k of pad.held)keys.delete(k);pad.held.clear()}pad.x=pad.y=0;return}
   if(!pad.on){pad.on=true;$('padDot').hidden=false;document.body.classList.add('pad');toast('Controller connected')}
@@ -2126,11 +2138,15 @@ function pollPad(dt){const gps=navigator.getGamepads?[...navigator.getGamepads()
   const lx=dz(ax[2]||0),ly=dz(ax[3]||0);if(started&&!mapOpen&&!travelling){P.yaw-=lx*Math.abs(lx)*2.6*dt;P.pitch=Math.max(-1.2,Math.min(1.1,P.pitch-ly*Math.abs(ly)*1.8*dt))}
   const b=i=>!!(g.buttons[i]&&(g.buttons[i].pressed||g.buttons[i].value>.5)),tap=i=>b(i)&&!pad.prev[i];
   const hold=(k,on)=>{if(on){keys.add(k);pad.held.add(k)}else if(pad.held.has(k)){keys.delete(k);pad.held.delete(k)}};
-  hold(' ',b(0));hold('z',b(1));hold('shift',b(5)||b(4)||b(10)||b(7));
+  if(padFocus){padFocusT-=dt;if(padFocusT<=0||!padButtons().includes(padFocus))padClear()}
+  hold(' ',b(0)&&!padFocus);hold('z',b(1));hold('shift',b(5)||b(4)||b(10)||b(7));
+  if(tap(12))padMove('u');if(tap(13))padMove('d');if(tap(14))padMove('l');if(tap(15))padMove('r');
+  if(padFocus&&tap(0)){const f=padFocus;padClear();f.click();pad.prev=g.buttons.map((_,i)=>b(i));return}
+  if(padFocus&&tap(1)){padClear();pad.prev=g.buttons.map((_,i)=>b(i));return}
   if(tap(9)||(!started&&tap(0))){if(!started&&!$('intro').hidden)$('bStart').click();else toggleTravel()}
   if(started&&!$('sheepCard').hidden&&(tap(0)||tap(1))){const g=$('shGo');(tap(0)&&!g.hidden?g:$('shStay')).click()}
   if(started){if(tap(2)){const rc=canvas.getBoundingClientRect();tryTalk(rc.left+rc.width/2,rc.top+rc.height/2)}
-    if(tap(3))toggleFly();if(tap(8))paintScene();if(tap(12))toggleMusic();if(tap(13))toggleDay();if(tap(14)||tap(15))travel(((AREAS.indexOf(A)+(tap(15)?1:AREAS.length-1))%AREAS.length));if(tap(11)){closeTravel();endTalk();sheepHide()}}
+    if(tap(3))toggleFly();if(tap(8))paintScene();if(tap(11)){closeTravel();endTalk();sheepHide()}}
   pad.prev=g.buttons.map((_,i)=>b(i))}
 addEventListener('gamepadconnected',()=>pollPad(0));
 function tryTalk(cx,cy){closePoemCard();const rc=canvas.getBoundingClientRect();ndc.set((cx-rc.left)/rc.width*2-1,-((cy-rc.top)/rc.height)*2+1);ray.setFromCamera(ndc,camera);
