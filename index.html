@@ -755,7 +755,9 @@ function placeOrbs(c){for(let[id,t,dx,dz]of ORB_LAYOUT[c.A.id]||[]){const s=c.si
   else if(dx==='out'&&s.moved){dx=0;dz=0}
   else if(dx==='out'){const L=Math.hypot(s.x,s.z),fx=s.x/L,fz=s.z/L;dx=fx*34+fz*9;dz=fz*34-fx*9;s.tx=s.x+dx;s.tz=s.z+dz;s.r=R*.8+10;}
   mirrorOrb(c,s.x+(dx||0),s.z+(dz||0),R,clear,'The sphere at '+s.name.replace(/^The /,'the '));orbs[orbs.length-1].poem=s.poem;orbs[orbs.length-1].verse=0;orbs[orbs.length-1].siteId=id;orbs[orbs.length-1].tier=t;
-  if(c.A.id==='summer'&&id==='easel'){const o=orbs[orbs.length-1];o.drawIn=true;o.rot=881.6*Math.PI/180}
+  if(c.A.id==='summer'&&id==='easel'){const o=orbs[orbs.length-1];o.drawIn=true;o.rot=881.6*Math.PI/180;
+    /* opening shot: sphere close, sunk down behind the rise, looking at you */
+    o.pos.set(-252.6,30.1,89.8);o.home.copy(o.pos);o.pinY=30.1;o.g.position.copy(o.pos)}
 }}
 function mirrorOrb(c,x,z,R,clear,name){
   const A=c.A,crt=new THREE.WebGLCubeRenderTarget(LITE?128:R>14?512:256,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});
@@ -819,7 +821,8 @@ function orbStep(o,t,camPos,dt){
     if(d3<mn){const h=Math.hypot(ax,az)||1,pu=(mn-d3)*.5;o.pos.x+=ax/h*pu;o.pos.z+=az/h*pu}}
   let gy=groundUnder(o.A,o.pos.x,o.pos.z,o.R);for(const k of[2,4,7]){gy=Math.max(gy,groundUnder(o.A,o.pos.x+o.vx*k,o.pos.z+o.vz*k,o.R)-k*.6)}gy+=o.clear+o.R;
   if(Math.hypot(o.pos.x-o.home.x,o.pos.z-o.home.z)<o.R)gy=Math.max(gy,o.home.y);
-  o.pos.y+=(gy-o.pos.y)*Math.min(1,dt*(gy>o.pos.y?1.2:.45));const floorY=groundUnder(o.A,o.pos.x,o.pos.z,o.R)+o.R*.9;if(o.pos.y<floorY)o.pos.y+=(floorY-o.pos.y)*Math.min(1,dt*4);
+  if(o.pinY!=null&&!started)gy=o.pinY;
+  o.pos.y+=(gy-o.pos.y)*Math.min(1,dt*(gy>o.pos.y?1.2:.45));const floorY=groundUnder(o.A,o.pos.x,o.pos.z,o.R)+o.R*.9;if(o.pos.y<floorY&&!(o.pinY!=null&&!started))o.pos.y+=(floorY-o.pos.y)*Math.min(1,dt*4);
   const g=o.g;g.position.set(o.pos.x,o.pos.y+Math.sin(t*.3+o.seed)*Math.min(o.R*.012,.25),o.pos.z);
   g.scale.setScalar(t<o.speakUntil?1+.008*Math.sin(t*6.8)*Math.sin(t*1.06+1):1);
   {const ru=o.ball.material.uniforms;ru.uRip.value+=((t<o.speakUntil?1:0)-ru.uRip.value)*Math.min(1,dt*2.5);ru.uRipDir.value.set(0,1,0)}
@@ -827,7 +830,7 @@ function orbStep(o,t,camPos,dt){
   /* it watches you only while it is coming to you or you are walking towards it; otherwise it faces where it is going */
   const vl=Math.hypot(o.vx,o.vz),closing=-(pvel.x*dxp+pvel.z*dzp)/Math.max(dist,.01);
   if(started&&dist<o.R+84&&closing>.8)o.watchT=3;else o.watchT=(o.watchT||0)-dt;let lx,ly,lz;
-  if(o.state==='notice'||o.state==='approach'||o.state==='look'||o.state==='talk'||o.watchT>0){lx=camPos.x;ly=camPos.y;lz=camPos.z}
+  if(o.state==='notice'||o.state==='approach'||o.state==='look'||o.state==='talk'||o.watchT>0||(o.pinY!=null&&!started)){lx=camPos.x;ly=camPos.y;lz=camPos.z}
   else if(vl>.25){lx=g.position.x+o.vx/vl*60;lz=g.position.z+o.vz/vl*60;ly=g.position.y-10}
   else if(flock.active&&flock.centre.distanceTo(g.position)<450){lx=flock.centre.x;ly=flock.centre.y;lz=flock.centre.z}
   else{lx=g.position.x+Math.sin(o.look)*60;lz=g.position.z+Math.cos(o.look)*60;ly=g.position.y-10}
@@ -1271,7 +1274,7 @@ const AREAS=[
    for(let i=0;i<7000;i++){const u=3+r()*r()*150,v=-u*.9-20+r()*(u*1.8+40),[x,z]=at(u,v);c.plant(r()<.85?'grass':'tussock',x,z,(.3+r()*.35)*(1+u/90),r)}}
  },
  props(c){
-  { const V=gsView();makeFlock(c,V.ox+V.fx*15+V.rx*7,V.oz+V.fz*15+V.rz*7,11,5,55);makeFlock(c,V.ox+V.fx*95+V.rx*20,V.oz+V.fz*95+V.rz*20,16,30,56)}
+  { const V=gsView();makeFlock(c,V.ox+V.fx*15+V.rx*7,V.oz+V.fz*15+V.rz*7,11,5,55);makeFlock(c,-259,74.5,12,7,58);makeFlock(c,V.ox+V.fx*95+V.rx*20,V.oz+V.fz*95+V.rz*20,16,30,56)}
   { const s=c.site('easel');
     const stool=mesh(cyl(.22,.22,.5,10),'#6e5236'),[sx,sz]=c.local(s.x,s.z,Math.atan2(-s.x,-s.z),0,12);c.place(stool,sx,sz,0,.25);
     const lid=new THREE.Mesh(new THREE.PlaneGeometry(.46,.26),new THREE.MeshBasicMaterial({map:drawPanel(),side:THREE.DoubleSide}));lid.rotation.x=-Math.PI/2+.15;c.place(lid,sx+.9,sz+.4,undefined,.03)}
