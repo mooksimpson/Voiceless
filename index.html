@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Golden Summer Walk</title>
+<title>Golden Summers</title>
 <script>
 /* TV and Xbox helpers: lighter graphics on Xbox (add ?full to force full graphics, ?lite to force light),
    a visible message instead of a blank screen when something breaks, and full screen on start. */
@@ -312,7 +312,7 @@ kbd{font:600 11px var(--f-ui);background:#e6d7b8;border:1px solid #c7b18a;border
 
 <section id="intro" class="panel">
   <div class="eyebrow">Plein air country, 1886 to 1904</div>
-  <h2>Golden Summer</h2>
+  <h2>Golden Summers</h2>
   <p><b>Wander around and find the checkpoints.</b> Each painting has three, marked with flags. Find all three and you move on to the next painting: Streeton's paddocks, Roberts' Bailed Up, McCubbin's The Pioneer and the granite pool In a Corner on the Macintyre.</p>
   <p>On the way, talk to the sheep and the giant mirror spheres (<span class="kbk">click on them</span><span class="padk">aim the dot in the middle of the screen at one and press X</span>), and fly with the black cockatoos. The sheep will help you out if you get stuck.</p>
   <ul class="kbk">
@@ -2353,7 +2353,7 @@ function capturePainting(){const src=renderer.domElement,W=src.width,H=src.heigh
   g.fillStyle=wood;g.fillRect(0,0,c.width,c.height);g.fillStyle='rgba(255,230,190,.08)';for(let i=0;i<c.height;i+=3)g.fillRect(0,i,c.width,1);
   g.drawImage(src,b,b,W,H);g.strokeStyle='rgba(40,25,10,.6)';g.lineWidth=Math.max(2,b*.12);g.strokeRect(b,b,W,H);
   g.fillStyle='#f3e8d0';g.font=`${Math.round(cap*.42)}px "IM Fell English", Georgia, serif`;g.textBaseline='middle';
-  const t=A.name+', '+clockText(dayHour);g.fillText(t,b,H+b+cap*.55);const sig='Golden Summer Walk';g.font=`italic ${Math.round(cap*.32)}px "IM Fell English", Georgia, serif`;g.fillText(sig,c.width-b-g.measureText(sig).width,H+b+cap*.55);
+  const t=A.name+', '+clockText(dayHour);g.fillText(t,b,H+b+cap*.55);const sig='Golden Summers';g.font=`italic ${Math.round(cap*.32)}px "IM Fell English", Georgia, serif`;g.fillText(sig,c.width-b-g.measureText(sig).width,H+b+cap*.55);
   const url=c.toDataURL('image/jpeg',.9);paintings.unshift({url,title:t});renderGallery();toast('Painted. Find it under Paintings.');const f=$('flash');f.style.transition='none';f.style.opacity='.85';void f.offsetWidth;f.style.transition='opacity .7s';f.style.opacity='0'}
 function renderGallery(){const b=$('bGallery');b.hidden=!paintings.length;b.firstChild.nodeValue='Paintings ('+paintings.length+')';const box=$('galGrid');box.innerHTML='';
   paintings.forEach((p,i)=>{const fig=document.createElement('button');fig.type='button';fig.className='galItem';const im=document.createElement('img');im.src=p.url;im.alt=p.title;const cap=document.createElement('span');cap.textContent=p.title;
