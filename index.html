@@ -726,7 +726,7 @@ const orbs=[];
 const ORB_TIERS=[[6,1],[9,2.5],[12,4.5],[18,7],[30,10]];
 const KEEP_SITES={summer:['easel','shed','beast'],bailed:['platform','creature','coach'],pioneer:['trench','grave','cottage'],macintyre:['ford','pool','creature']};
 const ORB_LAYOUT={
-  summer:[['easel',0,'out'],['shed',2],['beast',4]],
+  summer:[['easel',2,'out'],['shed',2],['beast',4]],
   bailed:[['platform',0,8.8,-11.5],['creature',3],['coach',4,'stage']],
   pioneer:[['trench',0,-4.2,-6.2],['grave',2,0,-6],['cottage',4]],
   macintyre:[['ford',0],['pool',2,'mac'],['creature',4]]};
@@ -757,7 +757,7 @@ function placeOrbs(c){for(let[id,t,dx,dz]of ORB_LAYOUT[c.A.id]||[]){const s=c.si
   mirrorOrb(c,s.x+(dx||0),s.z+(dz||0),R,clear,'The sphere at '+s.name.replace(/^The /,'the '));orbs[orbs.length-1].poem=s.poem;orbs[orbs.length-1].verse=0;orbs[orbs.length-1].siteId=id;orbs[orbs.length-1].tier=t;
   if(c.A.id==='summer'&&id==='easel'){const o=orbs[orbs.length-1];o.drawIn=true;o.rot=881.6*Math.PI/180;
     /* opening shot: sphere close, sunk down behind the rise, looking at you */
-    o.pos.set(-252.6,30.1,89.8);o.home.copy(o.pos);o.pinY=30.1;o.g.position.copy(o.pos)}
+    o.pos.set(OPEN.sx+OPEN.dx*42,32.6,OPEN.sz+OPEN.dz*42);o.home.copy(o.pos);o.pinY=32.6;o.g.position.copy(o.pos)}
 }}
 function mirrorOrb(c,x,z,R,clear,name){
   const A=c.A,crt=new THREE.WebGLCubeRenderTarget(LITE?128:R>14?512:256,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});
@@ -807,6 +807,7 @@ function orbStep(o,t,camPos,dt){
   const dxp=P.x-o.pos.x,dzp=P.z-o.pos.z,dist=Math.hypot(dxp,dzp),lp=territory(o,trackPoint(o,o.tt));let tx=lp[0],tz=lp[1],speed=4.9;
   const pin=territory(o,[P.x,P.z]),mine=Math.hypot(pin[0]-P.x,pin[1]-P.z)<1;
   if(o.drawIn&&started){o.drawIn=false;o.state='approach'}
+  if(o.pinY!=null&&!started){tx=o.pos.x;tz=o.pos.z;speed=0}
   if(o.state==='loop'&&started&&o.cool<=0&&dist<o.R+31.5&&mine){o.cool=12;if(Math.random()<.65){o.state='notice';o.timer=1.5+Math.random()*1.5}}
   if(o.state==='notice'){o.timer-=dt;speed=1.05;if(o.timer<=0)o.state='approach'}
   if(o.state==='approach'||o.state==='look'||o.state==='talk'){const k=(o.R*(o.state==='talk'?1.7:1.35)+9)/Math.max(dist,.01);
@@ -1274,7 +1275,7 @@ const AREAS=[
    for(let i=0;i<7000;i++){const u=3+r()*r()*150,v=-u*.9-20+r()*(u*1.8+40),[x,z]=at(u,v);c.plant(r()<.85?'grass':'tussock',x,z,(.3+r()*.35)*(1+u/90),r)}}
  },
  props(c){
-  { const V=gsView();makeFlock(c,V.ox+V.fx*15+V.rx*7,V.oz+V.fz*15+V.rz*7,11,5,55);makeFlock(c,-259,74.5,12,7,58);makeFlock(c,V.ox+V.fx*95+V.rx*20,V.oz+V.fz*95+V.rz*20,16,30,56)}
+  { const V=gsView();makeFlock(c,V.ox+V.fx*15+V.rx*7,V.oz+V.fz*15+V.rz*7,11,5,55);makeFlock(c,-254,76,12,6,58);makeFlock(c,V.ox+V.fx*95+V.rx*20,V.oz+V.fz*95+V.rz*20,16,30,56)}
   { const s=c.site('easel');
     const stool=mesh(cyl(.22,.22,.5,10),'#6e5236'),[sx,sz]=c.local(s.x,s.z,Math.atan2(-s.x,-s.z),0,12);c.place(stool,sx,sz,0,.25);
     const lid=new THREE.Mesh(new THREE.PlaneGeometry(.46,.26),new THREE.MeshBasicMaterial({map:drawPanel(),side:THREE.DoubleSide}));lid.rotation.x=-Math.PI/2+.15;c.place(lid,sx+.9,sz+.4,undefined,.03)}
@@ -1620,9 +1621,16 @@ function bongDeathStep(t){if(!bongDeath)return false;const D=bongDeath,e=t-D.t0,
   if(e>6.6){const sp=A.spawnPt||spawnOf(A);P.x=sp.x;P.z=sp.z;P.yaw=sp.yaw;P.pitch=sp.pitch||0;P.y=A.height(P.x,P.z)+1.7;P.gyPrev=null;bongDeath=null;
     for(const bb of A.bongs)bb.warned=false;let a=1;const fade=()=>{a-=.03;f.style.opacity=String(Math.max(0,a));if(a>0)requestAnimationFrame(fade);else f.hidden=true};fade();return false}
   return true}
+/* the opening view: a low rise in front of the camera and a hollow behind it for the sphere to wait in */
+const OPEN={dx:-.6706,dz:.7418,sx:-236,sz:71.1};
+function shapeOpening(A){const raw0=A.raw.bind(A),{dx,dz,sx,sz}=OPEN;
+  A.raw=(x,z)=>{let h=raw0(x,z);const ex=x-sx,ez=z-sz,along=ex*dx+ez*dz,across=-ex*dz+ez*dx;
+    h+=3.6*Math.exp(-((along-24)**2)/(2*5*5)-(across*across)/(2*16*16));
+    const hx=x-(sx+dx*42),hz=z-(sz+dz*42);h-=9*Math.exp(-(hx*hx+hz*hz)/(2*13*13));return h}}
 function buildArea(A){
   if(A.built)return;
   if(!A.sitesFn)A.sitesFn=A.sites;A.sites=A.sitesFn(A.raw.bind(A));
+  if(A.id==='summer')shapeOpening(A);
   pickBongs(A);
   {const L=LAYOUT[A.id];if(L&&L.sites)for(const s of A.sites){const q=L.sites[s.id];if(q){s.x=q.x;s.z=q.z;s.moved=true}}}
   {const lp=LAND_POEMS[A.id],ks=KEEP_SITES[A.id]||[];A.sites.forEach(s=>{const i=ks.indexOf(s.id);if(lp&&i>=0){s.after='Barcroft Boake · '+lp.t+' · 1897';s.body=landCardQuote(lp,i);s.poem=lp}});A.poemShown=A.poemShown||0}
@@ -2056,7 +2064,7 @@ const _fc=new THREE.Vector3(),_ft=new THREE.Vector3();
 function flockStep(dt,t){
   if(!started||travelling)return;
   owlStep(dt);
-  if(!flock.active){if(!flewBirds&&started&&guideT<150)return;flock.next-=dt;if(flock.next<=0){if(dayHour>6.5&&dayHour<18.3)flockStart();else flock.next=10}return}
+  if(!flock.active){if(!started||walkedM<70||guideT<45||(!flewBirds&&guideT<150))return;flock.next-=dt;if(flock.next<=0){if(dayHour>6.5&&dayHour<18.3)flockStart();else flock.next=10}return}
   flock.t+=dt;const T=flock.t,E=flock.E,F=flock.F,X=flock.X;
   if((dayHour<6.2||dayHour>18.6)&&flock.nightGo==null){flock.nightGo=T;if(flock.lead){flock.F=flock.lead.pos.clone();flock.lead=null}for(const q of flock.birds){if(q.state!=='leave'){q.state='leave';q.leaveAt=T+Math.random()*3}}}
   if(flock.nightGo!=null&&T>flock.nightGo+28){flock.active=false;flock.next=45;flockMesh.visible=false;flockSound(false);$('birdPtr').hidden=true;if(talkOrb===BIRD_TALK)endTalk();flock.found=false;return}
@@ -2290,7 +2298,7 @@ function guideNext(){
   if(!flewBirds&&!GUIDE.tBirds&&guideT>175&&(GUIDE.orb||guideT>220))return['tBirds',flyW()+" to fly, then go and find the black cockatoos. They're up to something."];
   return null}
 function guideSay(text,pos){endTalk();baa(pos,.9);sheepSay(text);guideCool=Math.max(guideCool,40)}
-const REM={};let lastFoundN=0,lastFoundT=0,longWalk=0;
+const REM={};let walkedM=0,walkPX=null,walkPZ=null,lastFoundN=0,lastFoundT=0,longWalk=0;
 function guideRemind(){if(guideT<240||guideT-lastFoundT<0)return null;
   if(!GUIDE.orb&&!REM.orb)return['orb',"Haven't had a yarn with a sphere yet? "+clickW()+" on one when you're close. They're worth a listen."];
   if(!flewBirds&&flock.active&&!REM.birds)return['birds','The black cockatoos are about, if you fancy a fly.'];
@@ -2298,6 +2306,7 @@ function guideRemind(){if(guideT<240||guideT-lastFoundT<0)return null;
   if(guideT-lastFoundT>200&&!REM.check&&!A.sites.every(q=>found.has(A.id+':'+q.id)))return['check','Three checkpoints and you\'re off to the next painting. Follow the arrow at the top.'];
   return null}
 function guideStep(dt){if(!started||travelling||tun.on||inOrb||bongDeath)return;guideT+=dt;guideCool-=dt;
+  if(walkPX!=null){const d=Math.hypot(P.x-walkPX,P.z-walkPZ);if(d<20)walkedM+=d}walkPX=P.x;walkPZ=P.z;
   if(found.size!==lastFoundN){lastFoundN=found.size;lastFoundT=guideT}
   if(!coarse&&!pad.on&&!GUIDE.run&&!flying){if(keys.has('shift'))guideMark('run');else if(nextDist>300&&keys.has('w')){longWalk+=dt;if(longWalk>2.5){guideMark('run');toast('The next checkpoint is '+Math.round(nextDist)+' m away. Hold Shift to run.',6000)}}}
   if(guideCool>0||!$('sheepCard').hidden||!$('talk').hidden||(A.allSheep||[]).some(q=>q.guide))return;
@@ -2602,7 +2611,7 @@ function frameBody(){
     if(wob.t<wob.dur){wob.t+=dt;if(!wob.swap&&wob.t>=wob.dur*.42){wob.swap=true;if(inOrb!==orbWant){inOrb=orbWant;groan(!!inOrb)}}}}
   {const vx=(P.x-prevPX)/Math.max(dt,1e-3),vz=(P.z-prevPZ)/Math.max(dt,1e-3),ok=Math.hypot(vx,vz)<60,k=Math.min(1,dt*5);
     pvel.x+=((ok?vx:0)-pvel.x)*k;pvel.z+=((ok?vz:0)-pvel.z)*k;prevPX=P.x;prevPZ=P.z}
-  if(!started)P.yaw+=Math.sin(t*.15)*.0006;
+  if(!started)P.yaw+=Math.sin(t*.15)*.006*dt;
   /* low gravity: run off a crest and you sail; in flight Space climbs and Z sinks */
   const bh=A.height(P.x,P.z),dp=A.water==null?0:A.water-bh,swim=dp>1.45,floor=swim?A.water+.28:bh+1.7;
   if(P.gyPrev==null||travelling)P.gyPrev=floor;const groundVy=Math.max(-14,Math.min(14,(floor-P.gyPrev)/Math.max(dt,1e-3)));P.gyPrev=floor;
