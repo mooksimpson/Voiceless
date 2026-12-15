@@ -278,6 +278,7 @@ kbd{font:600 11px var(--f-ui);background:#e6d7b8;border:1px solid #c7b18a;border
     <input id="paint-amt" type="range" min="1" max="4" step="0.05" value="1.3">
     <output id="paintVal" for="paint-amt">1.3×</output>
   </div>
+  <button id="bGrass" type="button">Grass: Full<kbd>G</kbd></button>
   <button id="bLight" type="button">Time: 11:00 am<kbd>T</kbd></button>
   <button id="bPaintScene" type="button">Paint scene<kbd>P</kbd></button>
   <button id="bGallery" type="button" hidden>Paintings (0)</button>
@@ -509,20 +510,25 @@ function meadowFor(A){if(MEADOW.mesh){MEADOW.mesh.parent&&MEADOW.mesh.parent.rem
 function meadowCell(A,i,j){const key=i*100003+j;let c=MEADOW.cells.get(key);if(c!==undefined)return c;
   let h=((i*73856093)^(j*19349663))>>>0;const rr=()=>{h=(h*1664525+1013904223)>>>0;return h/4294967296};
   const x=(i+rr())*.95,z=(j+rr())*.95,keep=rr(),patch=Math.max(0,Math.min(1,fbm(x*.05,z*.05,3)*.6+.5));c=null;
-  if(keep<(.55+.45*patch)*.8&&Math.hypot(x,z)<A.limit){const y=A.meshH?Math.min(A.height(x,z),A.meshH(x,z)):A.height(x,z),m=A.mask(x,z,y);
+  const ratio=keep/((.55+.45*patch)*.8);if(ratio<1&&Math.hypot(x,z)<A.limit){const y=A.meshH?Math.min(A.height(x,z),A.meshH(x,z)):A.height(x,z),m=A.mask(x,z,y);
     const sl=Math.abs(A.height(x+1.5,z)-y)+Math.abs(A.height(x,z+1.5)-y);
     if(m[0]<.4&&m[2]<.5&&sl<1.6&&(A.water==null||y>A.water+.3)&&!(A.bongs||[]).some(b=>Math.hypot(x-b.x,z-b.z)<b.R*1.15))
-      c=[x,y-.04,z,m[0],m[1],m[2],(.55+rr()*.7)*(1+.5*patch)*.8,rr()*TAU,rr()]}
+      c=[x,y-.04,z,m[0],m[1],m[2],(.55+rr()*.7)*(1+.5*patch)*.8,rr()*TAU,rr(),ratio]}
   MEADOW.cells.set(key,c);return c}
-function meadowUpdate(A,cam){if(!A||!A.mask||A.id==null)return;if(MEADOW.A!==A)meadowFor(A);const m=MEADOW.mesh;m.material.uniforms.uCam.value.copy(cam.position);
+function meadowUpdate(A,cam){if(!A||!A.mask||A.id==null)return;if(MEADOW.A!==A)meadowFor(A);const m=MEADOW.mesh;if(MEADOW_D<=0){m.visible=false;return}m.material.uniforms.uMR.value=MEADOW_R;m.material.uniforms.uCam.value.copy(cam.position);
   const gy=A.height(cam.position.x,cam.position.z);m.visible=cam.position.y-gy<MEADOW_R*.8;if(!m.visible)return;
+  if(MEADOW.force){MEADOW.force=false;MEADOW.cx=1e9}
   if(Math.hypot(cam.position.x-MEADOW.cx,cam.position.z-MEADOW.cz)<2.5)return;MEADOW.cx=cam.position.x;MEADOW.cz=cam.position.z;
   const g=m.geometry,P3=g.attributes.iPos.array,M3=g.attributes.iMask.array,S=g.attributes.iSc.array,Y=g.attributes.iYaw.array,D=g.attributes.iSeed.array;
   const ci=Math.round(cam.position.x/.95),cj=Math.round(cam.position.z/.95),Rc=Math.ceil(MEADOW_R/.95);let n=0;
-  for(let i=ci-Rc;i<=ci+Rc;i++)for(let j=cj-Rc;j<=cj+Rc;j++){if((i-ci)**2+(j-cj)**2>Rc*Rc)continue;const c=meadowCell(A,i,j);if(!c||n>=MEADOW.max)continue;
+  for(let i=ci-Rc;i<=ci+Rc;i++)for(let j=cj-Rc;j<=cj+Rc;j++){if((i-ci)**2+(j-cj)**2>Rc*Rc)continue;const c=meadowCell(A,i,j);if(!c||c[9]>=MEADOW_D||n>=MEADOW.max)continue;
     P3[n*3]=c[0];P3[n*3+1]=c[1];P3[n*3+2]=c[2];M3[n*3]=c[3];M3[n*3+1]=c[4];M3[n*3+2]=c[5];S[n]=c[6];Y[n]=c[7];D[n]=c[8];n++}
   g.instanceCount=n;for(const k of['iPos','iMask','iSc','iYaw','iSeed']){g.attributes[k].needsUpdate=true}
   if(MEADOW.cells.size>60000){for(const[k,v]of MEADOW.cells){const i=Math.round(k/100003),j=k-i*100003;if(Math.abs(i-ci)>Rc*2||Math.abs(j-cj)>Rc*2)MEADOW.cells.delete(k)}}}
+function setGrass(lv){grassLv=lv;const L=GRASS_LV[lv];MEADOW_R=L[1]||28;MEADOW_D=L[2];MEADOW.force=true;MEADOW.cx=1e9;
+  try{localStorage.setItem('gs-grass',lv)}catch(e){}
+  scene.traverse(o=>{const u=o.material&&o.material.uniforms;if(u&&u.uNear&&o.userData.grassNear)u.uNear.value=MEADOW_D>0?MEADOW_R*o.userData.grassNear:0});
+  const b=document.getElementById('bGrass');if(b)b.firstChild.nodeValue='Grass: '+L[0]}
 function terrainMaterial(p){const C=v=>({value:new THREE.Color(v)});
   return new THREE.ShaderMaterial({uniforms:Object.assign({},U,{uStraw:C(p.straw),uGold:C(p.gold),uDry:C(p.dry),uEarth:C(p.earth),uRange:C(p.range),
     uRoad:C(p.road),uLitter:C(p.litter),uWet:C(p.wet),uRangeH:{value:new THREE.Vector2(p.rangeH[0],p.rangeH[1])},uDapple:{value:p.dapple||0},uRocky:{value:p.rocky||0}}),
@@ -627,7 +633,9 @@ function grassDraw(g,W,H,r,cols,n,topR,leanR,lw){g.lineCap='round';n=Math.round(
   for(let i=0;i<n;i++){const x=10+r()*(W-20),top=10+r()*topR,lean=(r()-.5)*leanR;g.strokeStyle=cols[(r()*cols.length)|0];g.lineWidth=(lw||1.6)*.6+r()*2;
     g.beginPath();g.moveTo(x,H);g.quadraticCurveTo(x+lean*.3,(H+top)/2,x+lean,top);g.stroke()}}
 
-const MEADOW_R=LITE?30:52;
+const GRASS_LV=[['Full',52,1],['Medium',40,.6],['Light',28,.35],['Off',0,0]];
+let grassLv=(()=>{try{const v=+localStorage.getItem('gs-grass');return v>=0&&v<4?v:(LITE?2:0)}catch(e){return LITE?2:0}})();
+let MEADOW_R=GRASS_LV[grassLv][1]||28,MEADOW_D=GRASS_LV[grassLv][2];
 /* ---------- species ---------- */
 const SP={};
 function species(name,W,H,n,draw,opts){SP[name]=Object.assign({W,H,n,draw,atlas:null,sway:.012,cull:1e5,pad:6,shade:1,seed:W*7+H*3+name.length*977},opts||{})}
@@ -698,8 +706,8 @@ species('scrub',160,120,4,(g,W,H,r,v)=>{const pal=[['#7d8a6a','#8f9a7a','#6a7660
   if(v===2)for(let i=0;i<70;i++){g.fillStyle='#f2efe4';g.beginPath();g.arc(W/2+(r()-.5)*W*.8,H*.35+r()*H*.45,1.5+r()*1.5,0,TAU);g.fill()}
   if(v===3)for(let i=0;i<60;i++){g.fillStyle=r()<.5?'#7d5a9c':'#9a77b8';g.beginPath();g.arc(W/2+(r()-.5)*W*.8,H*.35+r()*H*.45,1.5+r()*1.5,0,TAU);g.fill()}
 },{sway:.03,cull:320,pad:-2});
-species('grass',64,128,4,(g,W,H,r)=>grassDraw(g,W,H,r,['#e7cc86','#d7ae63','#c9954a','#b9b072','#f1dfa8','#a98a52'],9,50,26),{sway:.06,cull:300,pad:-4,near:MEADOW_R*.8});
-species('tussock',64,128,4,(g,W,H,r)=>grassDraw(g,W,H,r,['#9aa070','#b3ad7c','#868f62','#c2b885','#7c845a'],13,60,40,1.6),{sway:.06,cull:280,pad:-4,near:MEADOW_R*.6});
+species('grass',64,128,4,(g,W,H,r)=>grassDraw(g,W,H,r,['#e7cc86','#d7ae63','#c9954a','#b9b072','#f1dfa8','#a98a52'],9,50,26),{sway:.06,cull:300,pad:-4,near:.8});
+species('tussock',64,128,4,(g,W,H,r)=>grassDraw(g,W,H,r,['#9aa070','#b3ad7c','#868f62','#c2b885','#7c845a'],13,60,40,1.6),{sway:.06,cull:280,pad:-4,near:.6});
 species('reeds',64,160,4,(g,W,H,r)=>grassDraw(g,W,H,r,['#6f7f4e','#879458','#5b6b45','#9aa063','#b4a66c'],10,30,12,2),{sway:.05,cull:300,pad:-4});
 
 /* ---------- v21 species: distinct silhouettes ---------- */
@@ -791,11 +799,13 @@ function makeFlag(c,x,z){const g=new THREE.Group();
 function siteMarkers(c){const A=c.A;let n=0;
   const sp0=spawnOf(A),sfx=-Math.sin(sp0.yaw),sfz=-Math.cos(sp0.yaw);
   const inView=(x,z)=>{const dx=x-sp0.x,dz=z-sp0.z,d=Math.hypot(dx,dz);return d<130&&(dx*sfx+dz*sfz)/(d||1)>.75};
+  const trees=[];for(const k in A.veg){if(/grass|tussock|reeds|bush|shrub|fern|flower|rock/.test(k))continue;for(const v of A.veg[k])if(v[3]>4)trees.push(v)}
+  const clearOf=(x,z,m)=>!trees.some(v=>Math.abs(v[0]-x)<m+v[3]*.35&&Math.abs(v[2]-z)<m+v[3]*.35&&Math.hypot(v[0]-x,v[2]-z)<m+v[3]*.35);
   for(const s of A.sites){const r=mulberry32(((Math.floor(s.x*7+s.z*13)>>>0)^RUN_SEED)>>>0),cx=s.tx!=null?s.tx:s.x,cz=s.tz!=null?s.tz:s.z;let spot=null;
     /* a new spot each visit, 18 to 55 m from the site, on dry gentle ground and out of the opening view */
     for(let k=0;k<140&&!spot;k++){const a=r()*TAU,d=18+r()*37,x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d;if(Math.hypot(x,z)>A.limit*.92||inView(x,z)||(A.bongs||[]).some(b=>Math.hypot(x-b.x,z-b.z)<b.R+30))continue;
       const h=A.height(x,z),e=2,sl=Math.abs(A.height(x+e,z)-A.height(x-e,z))+Math.abs(A.height(x,z+e)-A.height(x,z-e));
-      if((A.water==null||h>A.water+.6)&&sl<2.2&&!A.colliders.some(q=>Math.hypot(x-q.x,z-q.z)<q.r+1.5))spot=[x,z]}
+      if((A.water==null||h>A.water+.6)&&sl<2.2&&!A.colliders.some(q=>Math.hypot(x-q.x,z-q.z)<q.r+1.5)&&clearOf(x,z,k<100?10:6))spot=[x,z]}
     for(let k=0;k<160&&!spot;k++){const a=r()*TAU,d=6+k*.6,x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d,h=A.height(x,z),e=2;
       const sl=Math.abs(A.height(x+e,z)-A.height(x-e,z))+Math.abs(A.height(x,z+e)-A.height(x,z-e));
       if((A.water==null||h>A.water+.6)&&sl<2.2&&!A.colliders.some(q=>Math.hypot(x-q.x,z-q.z)<q.r+1.5))spot=[x,z]}
@@ -909,8 +919,8 @@ function billboards(group,items,s){
   geo.setAttribute('variant',new THREE.InstancedBufferAttribute(va,1));geo.setAttribute('tint',new THREE.InstancedBufferAttribute(ti,1));
   geo.instanceCount=n;
   const m=new THREE.Mesh(geo,new THREE.ShaderMaterial({uniforms:Object.assign({},U,{map:{value:atlasOf(s)},uAspect:{value:s.W/s.H},uVariants:{value:s.n},
-    uSway:{value:s.sway},uCull:{value:s.cull},uNear:{value:s.near||0},uShade:{value:s.shade},uRecv:{value:s.cull<1e4?1:0}}),vertexShader:BB_VERT,fragmentShader:BB_FRAG,side:THREE.DoubleSide}));
-  m.frustumCulled=false;group.add(m);return m}
+    uSway:{value:s.sway},uCull:{value:s.cull},uNear:{value:s.near&&MEADOW_D>0?s.near*MEADOW_R:0},uShade:{value:s.shade},uRecv:{value:s.cull<1e4?1:0}}),vertexShader:BB_VERT,fragmentShader:BB_FRAG,side:THREE.DoubleSide}));
+  if(s.near)m.userData.grassNear=s.near;m.frustumCulled=false;group.add(m);return m}
 
 const ROCK_BASE=new THREE.IcosahedronGeometry(1,2);
 function buildRocks(list){
@@ -1960,7 +1970,7 @@ addEventListener('keydown',e=>{if(typing(e))return;if(mapOpen&&!['escape','l'].i
     if(vis('talk')){endTalk();e.preventDefault();return}
     if(vis('card')){$('card').hidden=true;e.preventDefault();return}
     if(vis('travel')){closeTravel();e.preventDefault();return}}
-  if(k==='f')toggleFly();if(k==='n')toggleMusic();if(k==='h'){shadowsOn=!shadowsOn;toast(shadowsOn?'Shadows on':'Shadows off')}if(k==='t')toggleDay();if(k==='p')paintScene();if(false&&k==='e')togglePlace();if(k==='m')toggleTravel();
+  if(k==='f')toggleFly();if(k==='n')toggleMusic();if(k==='h'){shadowsOn=!shadowsOn;toast(shadowsOn?'Shadows on':'Shadows off')}if(k==='t')toggleDay();if(k==='g')setGrass((grassLv+1)%4);if(k==='p')paintScene();if(false&&k==='e')togglePlace();if(k==='m')toggleTravel();
   if(['1','2','3','4'].includes(k))travel(+k-1);
   if(k==='escape'){closeTravel();endTalk();if(mapOpen)closeMap();if(formOpen)closeForm()}
   if(k==='l'){mapOpen?closeMap():openMap()}
@@ -2011,7 +2021,7 @@ function cycleStyle(){paintStyle=(paintStyle+1)%STYLES.length;if(!paintOn)paintO
 function cycleLight(){lightIdx=(lightIdx+1)%A.lights.length;applyLight(A.lights[lightIdx]);refreshOrbs()}
 $('paint-amt').addEventListener('input',e=>{paintAmt=parseFloat(e.target.value);updatePaint()});
 $('paint-amt').addEventListener('change',e=>{savePaint();e.target.blur()});
-$('bPlace').onclick=()=>togglePlace();$('bMusic').onclick=toggleMusic;$('bMap').onclick=()=>{mapOpen?closeMap():openMap()};$('bFly').onclick=()=>toggleFly();$('bStyle').onclick=cycleStyle;$('bPaint').onclick=togglePaint;$('bLight').onclick=toggleDay;$('bTravel').onclick=()=>toggleTravel();
+$('bPlace').onclick=()=>togglePlace();$('bMusic').onclick=toggleMusic;$('bMap').onclick=()=>{mapOpen?closeMap():openMap()};$('bFly').onclick=()=>toggleFly();$('bGrass').onclick=()=>setGrass((grassLv+1)%4);setTimeout(()=>setGrass(grassLv),0);$('bStyle').onclick=cycleStyle;$('bPaint').onclick=togglePaint;$('bLight').onclick=toggleDay;$('bTravel').onclick=()=>toggleTravel();
 /* ---------- anonymous usage stats: only on the public site, never inside claude.ai ---------- */
 const TRK=(()=>{const on=location.protocol==='https:'&&!/claude\.(ai|site)|claudeusercontent|anthropic/.test(location.hostname);
   const rid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);let vid='';try{vid=localStorage.getItem('gs-vid')||'';if(!vid){vid=rid();localStorage.setItem('gs-vid',vid)}}catch(e){vid=rid()}
@@ -2048,7 +2058,7 @@ let tt;function toast(m,ms){const t=$('toast');t.textContent=m;t.style.opacity=1
 
 /* ---------- HUD ---------- */
 const key=p=>A.id+':'+p.id;
-function allPoints(){return A.sites.map(s=>({ref:s,name:s.name,x:s.mx!=null?s.mx:(s.tx!=null?s.tx:s.x),z:s.mz!=null?s.mz:(s.tz!=null?s.tz:s.z),r:s.r||5,after:s.after,body:s.body,id:s.id,custom:false}))
+function allPoints(){return A.sites.map(s=>({ref:s,name:s.name,x:s.mx!=null?s.mx:(s.tx!=null?s.tx:s.x),z:s.mz!=null?s.mz:(s.tz!=null?s.tz:s.z),r:7.5,after:s.after,body:s.body,id:s.id,custom:false}))
   .concat(stories.filter(s=>s.area===A.id).map(s=>({ref:s,name:s.title,x:s.x,z:s.z,r:9,after:'A story pinned by you',body:s.body,id:s.id,custom:true})))}
 function hudFold(f){const h=$('hud');h.classList.toggle('folded',f);clearTimeout(hudFold.t);if(!f)hudFold.t=setTimeout(()=>h.classList.add('folded'),9000)}
 $('hud').addEventListener('click',()=>hudFold(!$('hud').classList.contains('folded')));
