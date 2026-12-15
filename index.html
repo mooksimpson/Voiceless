@@ -2485,18 +2485,20 @@ const tunMat=new THREE.ShaderMaterial({uniforms:{uMist:{value:new THREE.Color('#
       float fr=fract(a/seg),fz=fract((vP.z+uT*30.)/3.2),seam=smoothstep(.0,.05,min(min(fr,1.-fr),min(fz,1.-fz)));col*=.55+.45*seam;
       col*=.85+.3*h(tile+11.);col=mix(col,uMist,smoothstep(35.,170.,abs(vP.z-uCam.z)));gl_FragColor=vec4(col,1.);}`});
 /* ---------- softer tunnels: a tube of grass with its blades reaching in, or a tube of cloud ---------- */
-const TU={uT:tunMat.uniforms.uT,uHole:tunMat.uniforms.uHole,uRes:tunMat.uniforms.uRes,uCamZ:{value:0},uMist:tunMat.uniforms.uMist,uSky:tunMat.uniforms.uSky,uGold:tunMat.uniforms.uGold};
+const TU={uOpen:{value:0},uT:tunMat.uniforms.uT,uHole:tunMat.uniforms.uHole,uRes:tunMat.uniforms.uRes,uCamZ:{value:0},uMist:tunMat.uniforms.uMist,uSky:tunMat.uniforms.uSky,uGold:tunMat.uniforms.uGold};
 const TUN_HOLE=`float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
-  bool inHole(){vec2 q=gl_FragCoord.xy-uRes*.5;float an=atan(q.y,q.x);return length(q)<uHole*(1.+.08*sin(an*7.+uT*3.));}`;
+  bool inHole(){vec2 q=gl_FragCoord.xy-uRes*.5;float an=atan(q.y,q.x);return length(q)<uHole*(1.+.08*sin(an*7.+uT*3.));}
+  uniform float uOpen;float openMask(){vec2 q=(gl_FragCoord.xy-uRes*.5)/uRes.y;float r=length(q)*1.3;vec2 sp=gl_FragCoord.xy/uRes.y;
+    float n=vn(sp*3.+vec2(uT*.25,0.))*.6+vn(sp*7.-vec2(0.,uT*.3))*.4;float v=r*.75+n*.55;return smoothstep(uOpen*1.6-.25,uOpen*1.6+.08,v);}`;
 const TUN_L=260.,TUN_WRAP=`float wrapZ(float z0){return uCamZ+24.-mod(uCamZ+24.-z0,${TUN_L.toFixed(1)});}`;
-function tunWall(kind){return new THREE.Mesh((()=>{const g=new THREE.CylinderGeometry(kind==='cloud'?16:11.5,kind==='cloud'?16:11.5,600,48,1,true);g.rotateX(Math.PI/2);return g})(),
-  new THREE.ShaderMaterial({uniforms:TU,side:THREE.BackSide,depthWrite:false,vertexShader:`varying vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+function tunWall(kind){const soft=kind==='cloud';return new THREE.Mesh((()=>{const g=new THREE.CylinderGeometry(kind==='cloud'?16:11.5,kind==='cloud'?16:11.5,600,48,1,true);g.rotateX(Math.PI/2);return g})(),
+  new THREE.ShaderMaterial({uniforms:TU,side:THREE.BackSide,depthWrite:false,transparent:soft,vertexShader:`varying vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`precision highp float;uniform float uT,uHole,uCamZ;uniform vec2 uRes;uniform vec3 uMist,uSky,uGold;varying vec3 vP;${TUN_HOLE}
-      void main(){if(inHole())discard;float a=atan(vP.y,vP.x);float z=vP.z;
-        ${kind==='cloud'?`float up=vP.y/16.;vec3 sky=vec3(.42,.6,.86);vec3 c=mix(mix(uGold,vec3(.95,.78,.6),.4),sky,smoothstep(-.8,.2,up));float n=vn(vec2(a*3.,z*.05+uT*.4))*.6+vn(vec2(a*7.,z*.12))*.4;c=mix(c,vec3(1.,.98,.94),smoothstep(.62,.85,n)*.4);`
+      void main(){${soft?'':'if(inHole())discard;'}float a=atan(vP.y,vP.x);float z=vP.z;
+        ${kind==='cloud'?`float up=vP.y/16.;vec3 sky=vec3(.42,.6,.86);vec3 c=mix(mix(uGold,vec3(.97,.82,.66),.5),sky,smoothstep(-1.,.75,up+(vn(vec2(a*2.,z*.03))-.5)*.6));float n=vn(vec2(a*3.,z*.05+uT*.4))*.6+vn(vec2(a*7.,z*.12))*.4;c=mix(c,vec3(1.,.97,.92),smoothstep(.45,.8,n)*.7);c=mix(c,vec3(.62,.66,.78),smoothstep(.55,.35,n)*smoothstep(.3,.6,vn(vec2(a*5.,z*.09)))*.25);`
           :`vec3 c=mix(uGold*.7,uGold*1.02,vn(vec2(a*4.,z*.08))*.6+.2);c*=.88+.24*vn(vec2(a*18.,z*.6));`}
-        c=mix(c,uMist,smoothstep(70.,230.,abs(z-uCamZ))*.85);gl_FragColor=vec4(c,1.);}`}))}
+        c=mix(c,uMist,smoothstep(70.,230.,abs(z-uCamZ))*.85);gl_FragColor=vec4(c,${soft?'openMask()':'1.'});}`}))}
 function tunBlades(){const SEG=5,pos=[],hh=[],sd=[],idx=[];for(let k=0;k<=SEG;k++){const y=k/SEG;pos.push(-1,y,0,1,y,0);hh.push(y,y);sd.push(-1,1);if(k<SEG)idx.push(k*2,k*2+1,k*2+3,k*2,k*2+3,k*2+2)}
   const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('aH',new THREE.Float32BufferAttribute(hh,1));g.setIndex(idx);
   const N=LITE?1400:3600,ia=new Float32Array(N),iz=new Float32Array(N),il=new Float32Array(N),iw=new Float32Array(N),is=new Float32Array(N);
@@ -2512,7 +2514,7 @@ function tunBlades(){const SEG=5,pos=[],hh=[],sd=[],idx=[];for(let k=0;k<=SEG;k+
         vec3 c=mix(root,tip,smoothstep(.0,.95,vH))*(.9+.2*fract(vS*13.));c=mix(c,uMist,smoothstep(60.,220.,vD));gl_FragColor=vec4(c,1.);}`}));
   m.frustumCulled=false;return m}
 function tunClouds(){const pos=[-1,-1,0,1,-1,0,1,1,0,-1,1,0],g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex([0,1,2,0,2,3]);
-  const N=LITE?200:420,ia=new Float32Array(N),iz=new Float32Array(N),ir=new Float32Array(N),isz=new Float32Array(N),is=new Float32Array(N);
+  const N=LITE?240:560,ia=new Float32Array(N),iz=new Float32Array(N),ir=new Float32Array(N),isz=new Float32Array(N),is=new Float32Array(N);
   for(let i=0;i<N;i++){ia[i]=Math.random()*TAU;iz[i]=-Math.random()*TUN_L;ir[i]=7+Math.random()*7;isz[i]=3.5+Math.random()*7;is[i]=Math.random()}
   for(const[k,a]of[['iA',ia],['iZ',iz],['iR',ir],['iSz',isz],['iS',is]])g.setAttribute(k,new THREE.InstancedBufferAttribute(a,1));g.instanceCount=N;
   const m=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:TU,transparent:true,depthWrite:false,
@@ -2521,10 +2523,10 @@ function tunClouds(){const pos=[-1,-1,0,1,-1,0,1,1,0,-1,1,0],g=new THREE.Instanc
         float r=uT*.12*(iS-.5)*2.;mat2 rot=mat2(cos(r),-sin(r),sin(r),cos(r));mv.xy+=rot*position.xy*iSz*vec2(1.25,.9);
         vUv=position.xy*.5+.5;vS=iS;vD=-mv.z;vUp=sin(a);gl_Position=projectionMatrix*mv;}`,
     fragmentShader:`precision highp float;uniform float uT,uHole;uniform vec2 uRes;uniform vec3 uMist,uSky,uGold;varying vec2 vUv;varying float vS,vD,vUp;${TUN_HOLE}
-      void main(){if(inHole())discard;vec2 q=vUv-.5;float n=vn(vUv*3.+vS*17.)*.55+vn(vUv*7.+vS*5.+uT*.2)*.45;float r=length(q*vec2(1.,1.2))*2.;
+      void main(){vec2 q=vUv-.5;float n=vn(vUv*3.+vS*17.)*.55+vn(vUv*7.+vS*5.+uT*.2)*.45;float r=length(q*vec2(1.,1.2))*2.;
         float a=smoothstep(1.,.35,r+(n-.5)*.7);if(a<.01)discard;
         vec3 lit=vec3(1.,.96,.86),sh=vec3(.55,.6,.72);vec3 c=mix(sh,lit,smoothstep(.1,.85,vUv.y*.9+n*.45+vUp*.12));c=mix(c,c*vec3(1.05,.9,.75),smoothstep(.5,0.,vUv.y)*.35);
-        c=mix(c,uMist,smoothstep(70.,230.,vD)*.8);gl_FragColor=vec4(c,a*.82);}`}));
+        c=mix(c,uMist,smoothstep(70.,230.,vD)*.8);float om=openMask();if(a*om<.01)discard;gl_FragColor=vec4(c,a*.82*om);}`}));
   m.frustumCulled=false;return m}
 function buildTunnel(){if(tun.built)return;tun.built=true;
   tun.kits={grass:[tunWall('grass'),tunBlades()],cloud:[tunWall('cloud'),tunClouds()]};for(const k in tun.kits)for(const m of tun.kits[k]){m.visible=false;tunScene.add(m)}const g=new THREE.CylinderGeometry(7,7,520,56,60,true);g.rotateX(Math.PI/2);tun.tube=new THREE.Mesh(g,tunMat);tun.tube.frustumCulled=false;tunScene.add(tun.tube);
@@ -2533,7 +2535,7 @@ function buildTunnel(){if(tun.built)return;tun.built=true;
   for(let i=0;i<22;i++){const k=kits[i%3],s=new THREE.Group();let rig=null;if(MODELS.sheep&&MODELS.horse){rig=cloneModel('sheep');s.add(rig.o)}else{s.add(new THREE.Mesh(k.body,sheepMat));s.add(new THREE.Mesh(k.legs,sheepMat));const hd=new THREE.Mesh(k.head,sheepMat);hd.position.set(0,.78,.58);s.add(hd)}
     s.scale.setScalar(1.4+Math.random()*1.2);tunScene.add(s);tun.sheep.push({rig,ph:Math.random()*6,base:s.scale.x,m:s,z:-Math.random()*240,a:Math.random()*6.28,r:Math.random()*4.6,spin:new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(5),sp:.6+Math.random()*.8})}}
 function goNextLand(target){if(tun.on||travelling)return;const next=target||AREAS[(AREAS.indexOf(A)+1)%AREAS.length];if(next===A)return;endTalk();closeTravel();if(mapOpen)closeMap();
-  buildTunnel();{const qs=new URLSearchParams(location.search).get('tunnel'),order=['grass','cloud'];tun.style=['grass','cloud','mirror'].includes(qs)?qs:order[(tunTrips++)%2];
+  buildTunnel();{const qs=new URLSearchParams(location.search).get('tunnel'),order=['grass','cloud'];tun.style=['grass','cloud','mirror'].includes(qs)?qs:'cloud';
     tun.tube.visible=tun.style==='mirror';for(const k in tun.kits)for(const m of tun.kits[k])m.visible=k===tun.style;
     for(const m of tun.kits.grass.concat(tun.kits.cloud))m.position.z=0}
   for(const q of tun.sheep){q.m.visible=true;q.m.scale.setScalar(q.base);q.z=-Math.random()*240}tun.on=true;tun.t=0;tun.next=next;tun.swapped=false;travelling=true;tunCam.position.set(0,0,0);tunCam.rotation.set(0,0,0);
@@ -2556,9 +2558,10 @@ function tunnelStep(dt){tun.t+=dt;const T=tun.t,u=T/tun.dur,speed=20+70*Math.sin
     s.a+=dt*.6;if(s.rig){s.ph+=dt*14;poseSheep(s.rig,s.ph,1,0,T)}s.m.position.set(Math.cos(s.a)*s.r,Math.sin(s.a)*s.r,tunCam.position.z+s.z);s.m.rotation.x+=s.spin.x*dt;s.m.rotation.y+=s.spin.y*dt;s.m.rotation.z+=s.spin.z*dt}
   if(!tun.swapped&&T>1.4){tun.swapped=true;enterArea(tun.next);tunMat.uniforms.uSky.value.set(A.lights[0].zen);tunMat.uniforms.uGold.value.set(A.palette.gold);clock.getDelta()}
   const fadeIn=Math.min(1,T/.6);$('tunFade').style.opacity=String(1-fadeIn);
-  {const v=new THREE.Vector2();renderer.getDrawingBufferSize(v);tunMat.uniforms.uRes.value.copy(v);const k=smooth(tun.dur-1.9,tun.dur,T);tunMat.uniforms.uHole.value=k*k*Math.hypot(v.x,v.y)*.62}
-  passA.uniforms.uWob.value=smooth(tun.dur-2,tun.dur-1.2,T);passA.uniforms.uWT.value=T;
-  if(T>=tun.dur){tun.on=false;travelling=false;$('tunFade').style.opacity='0';tun.wobble=1.8;showArrive()}}
+  {const v=new THREE.Vector2();renderer.getDrawingBufferSize(v);tunMat.uniforms.uRes.value.copy(v);const k=smooth(tun.dur-1.9,tun.dur,T),soft=tun.style==='cloud';
+    tunMat.uniforms.uHole.value=soft?0:k*k*Math.hypot(v.x,v.y)*.62;TU.uOpen.value=soft?smooth(tun.dur-2.6,tun.dur-.1,T):0}
+  passA.uniforms.uWob.value=tun.style==='cloud'?0:smooth(tun.dur-2,tun.dur-1.2,T);passA.uniforms.uWT.value=T;
+  if(T>=tun.dur){tun.on=false;travelling=false;$('tunFade').style.opacity='0';tun.wobble=tun.style==='cloud'?0:1.8;TU.uOpen.value=0;showArrive()}}
 
 /* ================= layout editor: a map of the area with draggable sites, spheres and the opening view ================= */
 const LAYOUT_KEY='golden-summer-layout';let LAYOUT={};try{LAYOUT=JSON.parse(localStorage.getItem(LAYOUT_KEY)||'{}')||{}}catch(e){LAYOUT={}}
@@ -2773,7 +2776,7 @@ function frameBody(){
   if(A&&A.built!==false&&!tun.on)guard(()=>meadowUpdate(A,camera),'meadow');
   if(started&&!travelling)guard(cubeStep,'reflections');
   if(tun.on){tunnelStep(dt);renderer.setRenderTarget(rt);
-    if(tun.on&&tun.swapped&&tunMat.uniforms.uHole.value>0){renderer.render(scene,camera);renderer.autoClear=false;renderer.clearDepth();const bg=tunScene.background;tunScene.background=null;renderer.render(tunScene,tunCam);tunScene.background=bg;renderer.autoClear=true}
+    if(tun.on&&tun.swapped&&(tunMat.uniforms.uHole.value>0||TU.uOpen.value>0)){renderer.render(scene,camera);renderer.autoClear=false;renderer.clearDepth();const bg=tunScene.background;tunScene.background=null;renderer.render(tunScene,tunCam);tunScene.background=bg;renderer.autoClear=true}
     else renderer.render(tunScene,tunCam)}
   else if(inOrb){starCam.aspect=camera.aspect;starCam.fov=camera.fov;starCam.near=.02;starCam.updateProjectionMatrix();starCam.rotation.set(P.pitch,P.yaw,0);const R=inOrb.R,op=inOrb.g.position;orbStars.scale.setScalar(R);starCam.position.set(P.x-op.x,P.y-op.y,P.z-op.z);farStars.position.copy(starCam.position);renderer.setRenderTarget(rt);renderer.render(starScene,starCam)}
   else{renderer.setRenderTarget(rt);renderer.render(scene,camera)}
