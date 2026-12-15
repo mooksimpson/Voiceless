@@ -512,7 +512,7 @@ function meadowCell(A,i,j){const key=i*100003+j;let c=MEADOW.cells.get(key);if(c
   if(keep<(.55+.45*patch)*.8&&Math.hypot(x,z)<A.limit){const y=A.meshH?Math.min(A.height(x,z),A.meshH(x,z)):A.height(x,z),m=A.mask(x,z,y);
     const sl=Math.abs(A.height(x+1.5,z)-y)+Math.abs(A.height(x,z+1.5)-y);
     if(m[0]<.4&&m[2]<.5&&sl<1.6&&(A.water==null||y>A.water+.3)&&!(A.bongs||[]).some(b=>Math.hypot(x-b.x,z-b.z)<b.R*1.15))
-      c=[x,y-.04,z,m[0],m[1],m[2],(.55+rr()*.7)*(1+.5*patch),rr()*TAU,rr()]}
+      c=[x,y-.04,z,m[0],m[1],m[2],(.55+rr()*.7)*(1+.5*patch)*.8,rr()*TAU,rr()]}
   MEADOW.cells.set(key,c);return c}
 function meadowUpdate(A,cam){if(!A||!A.mask||A.id==null)return;if(MEADOW.A!==A)meadowFor(A);const m=MEADOW.mesh;m.material.uniforms.uCam.value.copy(cam.position);
   const gy=A.height(cam.position.x,cam.position.z);m.visible=cam.position.y-gy<MEADOW_R*.8;if(!m.visible)return;
