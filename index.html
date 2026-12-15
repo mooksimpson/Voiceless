@@ -509,7 +509,7 @@ function meadowFor(A){if(MEADOW.mesh){MEADOW.mesh.parent&&MEADOW.mesh.parent.rem
 function meadowCell(A,i,j){const key=i*100003+j;let c=MEADOW.cells.get(key);if(c!==undefined)return c;
   let h=((i*73856093)^(j*19349663))>>>0;const rr=()=>{h=(h*1664525+1013904223)>>>0;return h/4294967296};
   const x=(i+rr())*.95,z=(j+rr())*.95,keep=rr(),patch=Math.max(0,Math.min(1,fbm(x*.05,z*.05,3)*.6+.5));c=null;
-  if(keep<.55+.45*patch&&Math.hypot(x,z)<A.limit){const y=A.height(x,z),m=A.mask(x,z,y);
+  if(keep<(.55+.45*patch)*.8&&Math.hypot(x,z)<A.limit){const y=A.meshH?Math.min(A.height(x,z),A.meshH(x,z)):A.height(x,z),m=A.mask(x,z,y);
     const sl=Math.abs(A.height(x+1.5,z)-y)+Math.abs(A.height(x,z+1.5)-y);
     if(m[0]<.4&&m[2]<.5&&sl<1.6&&(A.water==null||y>A.water+.3)&&!(A.bongs||[]).some(b=>Math.hypot(x-b.x,z-b.z)<b.R*1.15))
       c=[x,y-.04,z,m[0],m[1],m[2],(.55+rr()*.7)*(1+.5*patch),rr()*TAU,rr()]}
@@ -1696,6 +1696,12 @@ function buildArea(A){
   const p=tg.attributes.position,mk=new Float32Array(p.count*3);
   for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=A.height(x,z);p.setY(i,h);const m=A.mask(x,z,h);mk[i*3]=m[0];mk[i*3+1]=m[1];mk[i*3+2]=m[2]}
   tg.setAttribute('aMask',new THREE.BufferAttribute(mk,3));tg.computeVertexNormals();
+  /* height of the drawn mesh itself (flat triangles), lowest of the two diagonals, so things on crests sit on what you see */
+  {const pa=p.array,st=SIZE/SEG,N1=SEG+1,hv=(ix,iy)=>pa[(iy*N1+ix)*3+1];
+    A.meshH=(x,z)=>{const u=(x+SIZE/2)/st,v=(z+SIZE/2)/st,ix=Math.max(0,Math.min(SEG-1,Math.floor(u))),iy=Math.max(0,Math.min(SEG-1,Math.floor(v))),fx=u-ix,fz=v-iy;
+      const h00=hv(ix,iy),h10=hv(ix+1,iy),h01=hv(ix,iy+1),h11=hv(ix+1,iy+1);
+      const a=fx>fz?h00+(h10-h00)*fx+(h11-h10)*fz:h00+(h11-h01)*fx+(h01-h00)*fz;
+      const b=fx+fz<1?h00+(h10-h00)*fx+(h01-h00)*fz:h11+(h01-h11)*(1-fx)+(h10-h11)*(1-fz);return Math.min(a,b)}}
   A.terrain=new THREE.Mesh(tg,terrainMaterial(A.palette));A.group.add(A.terrain);
   const c=makeCtx(A);A.vegFn(c);A.propsFn(c);if(KEEP_SITES[A.id])A.sites=A.allSites.filter(q=>KEEP_SITES[A.id].includes(q.id));buildBongs(c);siteMarkers(c);placeOrbs(c);
   for(const k in A.veg)if(A.bongs&&A.bongs.length)A.veg[k]=A.veg[k].filter(it=>!A.bongs.some(b=>Math.hypot(it[0]-b.x,it[2]-b.z)<b.R*1.5));
