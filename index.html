@@ -634,7 +634,7 @@ function grassDraw(g,W,H,r,cols,n,topR,leanR,lw){g.lineCap='round';n=Math.round(
     g.beginPath();g.moveTo(x,H);g.quadraticCurveTo(x+lean*.3,(H+top)/2,x+lean,top);g.stroke()}}
 
 const GRASS_LV=[['Full',52,1],['Medium',40,.6],['Light',28,.35],['Off',0,0]];
-let grassLv=(()=>{try{const v=+localStorage.getItem('gs-grass');return v>=0&&v<4?v:(LITE?2:0)}catch(e){return LITE?2:0}})();
+let grassLv=(()=>{try{const v=+localStorage.getItem('gs-grass');const raw=localStorage.getItem('gs-grass');return raw!=null&&v>=0&&v<4?v:(LITE?2:1)}catch(e){return LITE?2:1}})();
 let MEADOW_R=GRASS_LV[grassLv][1]||28,MEADOW_D=GRASS_LV[grassLv][2];
 /* ---------- species ---------- */
 const SP={};
