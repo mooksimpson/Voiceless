@@ -534,7 +534,7 @@ function terrainMaterial(p){const C=v=>({value:new THREE.Color(v)});
     uRoad:C(p.road),uLitter:C(p.litter),uWet:C(p.wet),uRangeH:{value:new THREE.Vector2(p.rangeH[0],p.rangeH[1])},uDapple:{value:p.dapple||0},uRocky:{value:p.rocky||0}}),
     vertexShader:TERRAIN_VERT,fragmentShader:TERRAIN_FRAG})}
 
-const BB_VERT=`attribute vec3 offset;attribute float scale;attribute float variant;attribute float tint;
+const BB_VERT=`attribute vec3 offset;attribute float scale;attribute float variant;attribute float tint;attribute float nearOk;
   uniform float uAspect,uVariants,uTime,uSway,uCull,uFogDensity,uNear;
   varying vec2 vUv;varying float vD;varying float vT;varying float vH;varying float vWY;varying vec3 vWP;
   void main(){vec3 right=normalize(vec3(viewMatrix[0][0],0.,viewMatrix[2][0]));
@@ -543,7 +543,7 @@ const BB_VERT=`attribute vec3 offset;attribute float scale;attribute float varia
     vec4 mv=viewMatrix*vec4(wp,1.);gl_Position=projectionMatrix*mv;
     vUv=vec2((uv.x+variant)/uVariants,uv.y);vD=-mv.z;vT=tint;vH=position.y;vWY=wp.y;vWP=wp;
     float dc=-(viewMatrix*vec4(offset,1.)).z;
-    if(dc>uCull||dc*uFogDensity>2.5||dc<uNear)gl_Position=vec4(0.,0.,2.,1.);}`;
+    if(dc>uCull||dc*uFogDensity>2.5||(dc<uNear&&nearOk>.5))gl_Position=vec4(0.,0.,2.,1.);}`;
 const BB_FRAG=`precision highp float;uniform sampler2D map;uniform vec3 uSun,uShadow,uFogColor;uniform float uFogDensity,uClipY,uShade,uRecv;
   varying vec2 vUv;varying float vD;varying float vT;varying float vH;varying float vWY;varying vec3 vWP;${GLSL_SHADOW}
   void main(){if(vWY<uClipY)discard;vec4 t=texture2D(map,vUv);if(t.a<.45)discard;
@@ -798,7 +798,7 @@ function makeFlag(c,x,z){const g=new THREE.Group();
   c.place(g,x,z,0);c.col(x,z,.4)}
 function siteMarkers(c){const A=c.A;let n=0;
   const sp0=spawnOf(A),sfx=-Math.sin(sp0.yaw),sfz=-Math.cos(sp0.yaw);
-  const inView=(x,z)=>{const dx=x-sp0.x,dz=z-sp0.z,d=Math.hypot(dx,dz);return d<130&&(dx*sfx+dz*sfz)/(d||1)>.75};
+  const inView=(x,z)=>{const dx=x-sp0.x,dz=z-sp0.z,d=Math.hypot(dx,dz);return d<40||(d<130&&(dx*sfx+dz*sfz)/(d||1)>.75)};
   const trees=[];for(const k in A.veg){if(/grass|tussock|reeds|bush|shrub|fern|flower|rock/.test(k))continue;for(const v of A.veg[k])if(v[3]>4)trees.push(v)}
   const clearOf=(x,z,m)=>!trees.some(v=>Math.abs(v[0]-x)<m+v[3]*.35&&Math.abs(v[2]-z)<m+v[3]*.35&&Math.hypot(v[0]-x,v[2]-z)<m+v[3]*.35);
   for(const s of A.sites){const r=mulberry32(((Math.floor(s.x*7+s.z*13)>>>0)^RUN_SEED)>>>0),cx=s.tx!=null?s.tx:s.x,cz=s.tz!=null?s.tz:s.z;let spot=null;
@@ -806,7 +806,7 @@ function siteMarkers(c){const A=c.A;let n=0;
     for(let k=0;k<140&&!spot;k++){const a=r()*TAU,d=18+r()*37,x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d;if(Math.hypot(x,z)>A.limit*.92||inView(x,z)||(A.bongs||[]).some(b=>Math.hypot(x-b.x,z-b.z)<b.R+30))continue;
       const h=A.height(x,z),e=2,sl=Math.abs(A.height(x+e,z)-A.height(x-e,z))+Math.abs(A.height(x,z+e)-A.height(x,z-e));
       if((A.water==null||h>A.water+.6)&&sl<2.2&&!A.colliders.some(q=>Math.hypot(x-q.x,z-q.z)<q.r+1.5)&&clearOf(x,z,k<100?10:6))spot=[x,z]}
-    for(let k=0;k<160&&!spot;k++){const a=r()*TAU,d=6+k*.6,x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d,h=A.height(x,z),e=2;
+    for(let k=0;k<160&&!spot;k++){const a=r()*TAU,d=6+k*.6,x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d,h=A.height(x,z),e=2;if(Math.hypot(x-sp0.x,z-sp0.z)<40)continue;
       const sl=Math.abs(A.height(x+e,z)-A.height(x-e,z))+Math.abs(A.height(x,z+e)-A.height(x,z-e));
       if((A.water==null||h>A.water+.6)&&sl<2.2&&!A.colliders.some(q=>Math.hypot(x-q.x,z-q.z)<q.r+1.5))spot=[x,z]}
     if(!spot)continue;s.mx=spot[0];s.mz=spot[1];makeFlag(c,spot[0],spot[1]);makeFlock(c,spot[0]+3,spot[1]+2,3+(n++%2),5,77+n*13,s.id)}}
@@ -909,7 +909,7 @@ function refreshOrbs(){for(const o of orbs){if(o.A!==A)continue;o.cam.position.c
   sky.position.copy(camera.position)}
 
 /* ================= billboards & rocks ================= */
-function billboards(group,items,s){
+function billboards(group,items,s,A){
   const base=new THREE.PlaneGeometry(1,1);base.translate(0,.5,0);
   const geo=new THREE.InstancedBufferGeometry();geo.setIndex(base.index);
   geo.setAttribute('position',base.getAttribute('position'));geo.setAttribute('uv',base.getAttribute('uv'));
@@ -917,6 +917,9 @@ function billboards(group,items,s){
   items.forEach((it,i)=>{o[i*3]=it[0];o[i*3+1]=it[1];o[i*3+2]=it[2];sc[i]=it[3];va[i]=it[4];ti[i]=it[5]});
   geo.setAttribute('offset',new THREE.InstancedBufferAttribute(o,3));geo.setAttribute('scale',new THREE.InstancedBufferAttribute(sc,1));
   geo.setAttribute('variant',new THREE.InstancedBufferAttribute(va,1));geo.setAttribute('tint',new THREE.InstancedBufferAttribute(ti,1));
+  if(s.near&&A){const nk=new Float32Array(n);items.forEach((it,i)=>{const x=it[0],z=it[2],y=it[1],m=A.mask(x,z,y),sl=Math.abs(A.height(x+1.5,z)-y)+Math.abs(A.height(x,z+1.5)-y);
+      nk[i]=m[0]<.4&&m[2]<.5&&sl<1.6&&(A.water==null||y>A.water+.3)?1:0});geo.setAttribute('nearOk',new THREE.InstancedBufferAttribute(nk,1))}
+  else geo.setAttribute('nearOk',new THREE.InstancedBufferAttribute(new Float32Array(n),1));
   geo.instanceCount=n;
   const m=new THREE.Mesh(geo,new THREE.ShaderMaterial({uniforms:Object.assign({},U,{map:{value:atlasOf(s)},uAspect:{value:s.W/s.H},uVariants:{value:s.n},
     uSway:{value:s.sway},uCull:{value:s.cull},uNear:{value:s.near&&MEADOW_D>0?s.near*MEADOW_R:0},uShade:{value:s.shade},uRecv:{value:s.cull<1e4?1:0}}),vertexShader:BB_VERT,fragmentShader:BB_FRAG,side:THREE.DoubleSide}));
@@ -1715,7 +1718,7 @@ function buildArea(A){
   A.terrain=new THREE.Mesh(tg,terrainMaterial(A.palette));A.group.add(A.terrain);
   const c=makeCtx(A);A.vegFn(c);A.propsFn(c);if(KEEP_SITES[A.id])A.sites=A.allSites.filter(q=>KEEP_SITES[A.id].includes(q.id));buildBongs(c);siteMarkers(c);placeOrbs(c);
   for(const k in A.veg)if(A.bongs&&A.bongs.length)A.veg[k]=A.veg[k].filter(it=>!A.bongs.some(b=>Math.hypot(it[0]-b.x,it[2]-b.z)<b.R*1.5));
-  for(const k in A.veg)if(A.veg[k].length)billboards(A.group,A.veg[k],SP[k]);
+  for(const k in A.veg)if(A.veg[k].length)billboards(A.group,A.veg[k],SP[k],A);
   if(A.rocks.length)A.group.add(buildRocks(A.rocks));
   if(A.water!=null){A.waterMesh=makeWater(A);A.group.add(A.waterMesh)}
   stories.filter(s=>s.area===A.id).forEach(addMarker);
