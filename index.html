@@ -139,11 +139,12 @@ button.primary{background:var(--lid);color:var(--cream);font-size:15px;padding:1
 
 #card{position:fixed;left:50%;bottom:calc(14vh + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);
   width:min(640px, calc(100vw - 28px));padding:16px 20px 18px;display:grid;gap:6px;animation:rise .35s ease-out}
+@keyframes riseC{from{transform:translate(-50%,calc(-50% + 12px));opacity:.4}to{transform:translate(-50%,-50%);opacity:1}}
 @keyframes rise{from{transform:translate(-50%,12px);opacity:.4}to{transform:translate(-50%,0);opacity:1}}
 #card h2{margin:0;font-family:var(--f-display);font-weight:400;font-size:28px;line-height:1.05;text-wrap:balance}
 #card .after{font-family:var(--f-caps);font-size:13px;letter-spacing:.06em;color:#7a5320}
 #card p{margin:4px 0 0;font-family:var(--f-display);font-style:italic;font-size:24px;line-height:1.28;max-width:62ch;white-space:pre-line;-webkit-user-select:text;user-select:text}
-#talk{position:fixed;left:50%;bottom:calc(14vh + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);width:min(640px, calc(100vw - 28px));padding:14px 18px 16px;display:grid;gap:8px;animation:rise .35s ease-out}
+#talk{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(640px, calc(100vw - 28px));padding:14px 18px 16px;display:grid;gap:8px;animation:riseC .35s ease-out}
 #talk .after{font-family:var(--f-caps);font-size:13px;letter-spacing:.06em;color:#7a5320}
 #tkLog{display:grid;gap:8px;max-height:46vh;overflow:auto;font-family:var(--f-display);font-size:22px;line-height:1.3;-webkit-user-select:text;user-select:text}
 #tkLog .you::before{content:"You: ";font-family:var(--f-ui);font-size:12px;color:var(--ink-soft)}
@@ -183,7 +184,7 @@ button.primary{background:var(--lid);color:var(--cream);font-size:15px;padding:1
 #talk .tkHint{font-size:12px;color:var(--ink-soft);border-top:1px solid rgba(59,42,30,.14);padding-top:6px}
 #tkForm{display:flex;gap:8px}
 #talk-input{flex:1;min-width:0;font:16px/1.3 var(--f-display);color:var(--umber);background:#fffaf0;border:1px solid #c7b18a;border-radius:2px;padding:8px 10px;-webkit-user-select:text;user-select:text}
-#sheepCard{position:fixed;left:50%;bottom:calc(14vh + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);width:min(440px, calc(100vw - 28px));padding:14px 18px 16px;display:grid;gap:6px;animation:rise .35s ease-out;cursor:pointer}
+#sheepCard{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px, calc(100vw - 28px));padding:14px 18px 16px;display:grid;gap:6px;animation:riseC .35s ease-out;cursor:pointer}
 #sheepCard .after{font-family:var(--f-caps);font-size:13px;letter-spacing:.06em;color:#7a5320}#sheepCard h2{margin:0;font-family:var(--f-display);font-weight:400;font-size:30px;line-height:1}
 button.padFocus{outline:3px solid #ffd76a;outline-offset:3px;box-shadow:0 0 0 6px rgba(255,215,106,.35)}
 #sheepCard.birds{background:#0e0c0b;border-color:#0e0c0b;color:#e8c46a}#sheepCard.birds .after{color:#b8913f}#sheepCard.birds h2,#sheepCard.birds p{color:#f0cf74}
@@ -238,7 +239,6 @@ kbd{font:600 11px var(--f-ui);background:#e6d7b8;border:1px solid #c7b18a;border
   #birdPtr{top:calc(56px + env(safe-area-inset-top, 0px));font-size:12px}
   #card{bottom:calc(150px + env(safe-area-inset-bottom, 0px))}
   #card h2{font-size:23px} #card p{font-size:17px} #tkLog{font-size:16px}
-  #talk{bottom:calc(150px + env(safe-area-inset-bottom, 0px))}
   #intro h2{font-size:34px} #intro p{font-size:16px}
   button kbd{display:none}
   #tools button{padding:8px 10px;font-size:12px}
@@ -2259,7 +2259,8 @@ function panOf(p){const dx=p.x-camera.position.x,dz=p.z-camera.position.z,d=Math
 function magpieSample(len,R){if(!SND.magpie)return magpie(len,R);return playClip(SND.magpie,{dur:Math.min(9,2.6+len*.06),rate:Math.max(.62,Math.min(1.1,Math.pow(6/R,.25))),vol:.8})}
 /* each click: the sphere warbles one line of the current verse, which floats out of it towards you and fades */
 const SHOO=["That's enough for you buddy, off ya go","Get moving fella","On ya bike","Now bugger off","Now, nick off","You can rack off now"];
-const floats=[];let lineAt=0;
+const KEEP_GOING=["Keep going","Go on, git","You still here?","Off you go, I said","Nothing more for you, mate","Shoo"];
+const SHOO_FOR=300;const floats=[];let lineAt=0;
 function verseLines(lp,v){return lp.s[v%lp.s.length].split('\n').map(l=>l.trim()).filter(Boolean)}
 function floatLine(o,text,cap){const el=document.createElement('div');el.className='orbLine';el.textContent=text;
   if(cap){const c=document.createElement('small');c.textContent=cap;el.appendChild(c)}document.body.appendChild(el);
@@ -2274,7 +2275,8 @@ function floatsUpdate(t){for(let i=floats.length-1;i>=0;i--){const f=floats[i],k
   if(_fv.z>1){f.el.style.opacity='0';continue}
   const sc=Math.min(5,Math.pow(D0/Math.max(d,.5),.55)),op=Math.min(1,k/.08)*(1-Math.max(0,(k-.5)/.38));
   f.el.style.opacity=String(Math.max(0,op));f.el.style.transform=`translate(${(_fv.x+1)/2*innerWidth}px,${(1-_fv.y)/2*innerHeight}px) translate(-50%,-50%) scale(${sc})`}}
-function startTalk(o){if(talkOrb&&talkOrb!==o)endTalk();if(talkOrb===o&&o.shoo){if(!$('talk').hidden)endTalk();else showShoo(o);return}
+function startTalk(o){if(o.shooedAt!=null&&clock.elapsedTime-o.shooedAt<SHOO_FOR){brushOff(o);return}
+  if(talkOrb&&talkOrb!==o)endTalk();if(talkOrb===o&&o.shoo){if(!$('talk').hidden)endTalk();else showShoo(o);return}
   if(talkOrb!==o){talkOrb=o;o.state='talk';o.shoo=false;showCard(null);$('talk').classList.remove('birds');$('talk').hidden=true}speakTo(o)}
 function endTalk(){$('talk').classList.remove('birds');if(!talkOrb)return;if(talkOrb.shooT)clearTimeout(talkOrb.shooT);talkOrb.shoo=false;talkOrb.state='return';talkOrb.cool=30;talkOrb=null;$('talk').hidden=true}
 function speakTo(o){const t=clock.elapsedTime;if(t-lineAt<.7)return;lineAt=t;const lp=LAND_POEMS[A.id];
@@ -2282,8 +2284,12 @@ function speakTo(o){const t=clock.elapsedTime;if(t-lineAt<.7)return;lineAt=t;con
   A.verse=A.verse||0;A.line=A.line||0;const L=verseLines(lp,A.verse),line=L[A.line];
   const w=magpieSample(Math.min(18,line.length*.4),o.R);o.speakUntil=t+Math.max(1.2,w);window._duckUntil=performance.now()+Math.max(1.2,w)*1000;
   floatLine(o,line,A.line===0?'Barcroft Boake \u00b7 '+lp.t:'');A.line++;
-  if(A.line>=L.length){A.line=0;A.verse=(A.verse+1)%lp.s.length;o.shoo=true;o.shooT=setTimeout(()=>showShoo(o),Math.min(8,3.4+line.length*.055)*550)}}
-function showShoo(o){if(talkOrb!==o||!$('talk').hidden)return;$('tkName').textContent='The sphere';$('tkLog').innerHTML='';
+  if(A.line>=L.length){A.line=0;A.verse=(A.verse+1)%lp.s.length;o.shoo=true;o.shooedAt=t;o.shooT=setTimeout(()=>showShoo(o),Math.min(8,3.4+line.length*.055)*550)}}
+function brushOff(o){if(talkOrb&&talkOrb!==o)endTalk();const t=clock.elapsedTime;if(t-lineAt<.7)return;lineAt=t;
+  if(!$('talk').hidden&&talkOrb===o){endTalk();return}talkOrb=o;o.shoo=true;showCard(null);$('talk').classList.remove('birds');$('tkName').textContent='The sphere';$('tkLog').innerHTML='';
+  addLog('orb',KEEP_GOING[Math.random()*KEEP_GOING.length|0]);$('tkLog').lastChild.classList.add('new');$('talk').hidden=false;
+  if(A.sites.every(q=>found.has(A.id+':'+q.id)))offerNext()}
+function showShoo(o){if(talkOrb!==o||!$('talk').hidden)return;o.shooedAt=clock.elapsedTime;$('tkName').textContent='The sphere';$('tkLog').innerHTML='';
   addLog('orb',SHOO[Math.random()*SHOO.length|0]);$('tkLog').lastChild.classList.add('new');$('talk').hidden=false;
   if(A.sites.every(q=>found.has(A.id+':'+q.id)))offerNext()}
 function offerNext(){const nx=AREAS[(AREAS.indexOf(A)+1)%AREAS.length],box=document.createElement('div');box.className='tkOffer';
