@@ -176,6 +176,9 @@ button.primary{background:var(--lid);color:var(--cream);font-size:15px;padding:1
 .galItem{display:grid;gap:4px;padding:0;background:none;border:0;box-shadow:none;text-align:left;font-size:12px;color:var(--ink-soft)}.galItem img{width:100%;display:block;box-shadow:0 3px 10px rgba(40,25,10,.3)}
 #galView{position:fixed;inset:0;background:rgba(30,20,12,.82);display:grid;place-items:center;padding:24px;z-index:30;cursor:zoom-out}#galView img{max-width:100%;max-height:100%;box-shadow:0 10px 40px rgba(0,0,0,.5);-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}
 #talk{cursor:pointer}
+.orbLine{position:fixed;left:0;top:0;z-index:30;pointer-events:none;max-width:min(900px,92vw);text-align:center;font:italic 400 26px/1.25 var(--f-display);color:#fff7e4;text-shadow:0 1px 2px rgba(30,18,8,.95),0 0 6px rgba(30,18,8,.8),0 0 22px rgba(30,18,8,.6);will-change:transform,opacity;white-space:pre-line}
+.orbLine small{display:block;margin-top:6px;font:400 12px var(--f-caps);letter-spacing:.08em;font-style:normal;color:#ffe9b8;text-shadow:0 1px 2px rgba(30,18,8,.95),0 0 8px rgba(30,18,8,.8)}
+@media (max-width:640px){.orbLine{font-size:18px}}
 #talk .tkOffer{display:grid;gap:8px;margin-top:6px;padding:8px 10px;background:#e9dcc0;border:1px solid var(--lid);font-size:14px}
 #talk .tkHint{font-size:12px;color:var(--ink-soft);border-top:1px solid rgba(59,42,30,.14);padding-top:6px}
 #tkForm{display:flex;gap:8px}
@@ -292,7 +295,7 @@ kbd{font:600 11px var(--f-ui);background:#e6d7b8;border:1px solid #c7b18a;border
 <aside id="talk" class="panel" hidden>
   <div class="after" id="tkName">The sphere</div>
   <div id="tkLog" aria-live="polite"></div>
-  <div class="tkHint"><span class="kbk">Click any sphere here to hear more of the poem · tap this card or walk to leave</span><span class="padk">Press X on any sphere here to hear more of the poem · walk to leave</span></div>
+  <div class="tkHint"><span class="kbk">Tap this card or walk away to leave</span><span class="padk">Walk away to leave</span></div>
 </aside>
 
 <div id="padDot" hidden style="position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:rgba(255,248,230,.85);box-shadow:0 0 0 1.5px rgba(60,40,25,.6);z-index:40;pointer-events:none"></div>
@@ -2254,20 +2257,35 @@ function playClip(buf,{dur,rate=1,vol=.5,offset=null,pan=0}){const ctx=audio();i
 function panOf(p){const dx=p.x-camera.position.x,dz=p.z-camera.position.z,d=Math.hypot(dx,dz)||1;return (dx*Math.cos(P.yaw)-dz*Math.sin(P.yaw))/d}
 /* the sphere's voice: the real magpie, slowed and deepened for bigger spheres */
 function magpieSample(len,R){if(!SND.magpie)return magpie(len,R);return playClip(SND.magpie,{dur:Math.min(9,2.6+len*.06),rate:Math.max(.62,Math.min(1.1,Math.pow(6/R,.25))),vol:.8})}
-function startTalk(o){if(talkOrb===o){speakTo(o);return}if(talkOrb)endTalk();$('talk').classList.remove('birds');talkOrb=o;o.state='talk';showCard(null);$('talk').hidden=false;$('tkName').textContent=(LAND_POEMS[A.id]?LAND_POEMS[A.id].t+' \u00b7 ':'')+'Barcroft Boake';
-  $('tkLog').innerHTML='';speakTo(o)}
-function endTalk(){$('talk').classList.remove('birds');if(!talkOrb)return;talkOrb.state='return';talkOrb.cool=30;talkOrb=null;$('talk').hidden=true}
-/* you hum a greeting, then it sings the next verse of its poem */
-let speaking=false;
-function speakTo(o){if(speaking)return;speaking=true;const syl=['hm','hmm','mm','hum','mmm'],n=3+(Math.random()*4|0),words=[];for(let i=0;i<n;i++)words.push(syl[Math.random()*syl.length|0]);
-  const d=hum(words.join(' ')+(Math.random()<.4?'?':''));setTimeout(()=>{speaking=false;if(talkOrb!==o)return;const w=magpieSample(40,o.R);o.speakUntil=clock.elapsedTime+w;window._duckUntil=performance.now()+w*1000;
-    $('tkLog').innerHTML='';const lp=LAND_POEMS[A.id];
-    if(lp){if(A.poemShown>=lp.s.length)A.poemShown=0;A.poemShown++;
-      for(let i=0;i<A.poemShown;i++){addLog('orb',lp.s[i]);if(i===A.poemShown-1)$('tkLog').lastChild.classList.add('new')}
-      if(A.poemShown>=lp.s.length)addLog('sys','That is all of it. Click again to hear it from the start.');
-      const nw=$('tkLog').querySelector('.new');if(nw)$('tkLog').scrollTop=nw.offsetTop-$('tkLog').offsetTop-8}
-    else addLog('orb',CAPTIONS[(Math.random()*CAPTIONS.length)|0]);
-    if(A.sites.every(q=>found.has(A.id+':'+q.id)))offerNext()},d*1000+350)}
+/* each click: the sphere warbles one line of the current verse, which floats out of it towards you and fades */
+const SHOO=["That's enough for you buddy, off ya go","Get moving fella","On ya bike","Now bugger off","Now, nick off","You can rack off now"];
+const floats=[];let lineAt=0;
+function verseLines(lp,v){return lp.s[v%lp.s.length].split('\n').map(l=>l.trim()).filter(Boolean)}
+function floatLine(o,text,cap){const el=document.createElement('div');el.className='orbLine';el.textContent=text;
+  if(cap){const c=document.createElement('small');c.textContent=cap;el.appendChild(c)}document.body.appendChild(el);
+  const dir=camPos.clone().sub(o.g.position);dir.y=0;dir.normalize();
+  const p0=o.g.position.clone().addScaledVector(dir,o.R*1.02);p0.y-=o.R*.3;
+  floats.push({el,o,A,p0,born:clock.elapsedTime,T:Math.min(8,3.4+text.length*.055)})}
+const _fv=new THREE.Vector3(),_fe=new THREE.Vector3();
+function floatsUpdate(t){for(let i=floats.length-1;i>=0;i--){const f=floats[i],k=(t-f.born)/f.T;
+  if(k>=1||f.A!==A||travelling||tun.on){f.el.remove();floats.splice(i,1);continue}
+  const u=Math.pow(k,1.7);_fe.copy(f.p0).sub(camPos);const D0=_fe.length();_fe.setLength(1.6).add(camPos);
+  _fv.copy(f.p0).lerp(_fe,u);const d=_fv.distanceTo(camPos);_fv.project(camera);
+  if(_fv.z>1){f.el.style.opacity='0';continue}
+  const sc=Math.min(5,Math.pow(D0/Math.max(d,.5),.55)),op=Math.min(1,k/.08)*(1-Math.max(0,(k-.5)/.38));
+  f.el.style.opacity=String(Math.max(0,op));f.el.style.transform=`translate(${(_fv.x+1)/2*innerWidth}px,${(1-_fv.y)/2*innerHeight}px) translate(-50%,-50%) scale(${sc})`}}
+function startTalk(o){if(talkOrb&&talkOrb!==o)endTalk();if(talkOrb===o&&o.shoo){if(!$('talk').hidden)endTalk();else showShoo(o);return}
+  if(talkOrb!==o){talkOrb=o;o.state='talk';o.shoo=false;showCard(null);$('talk').classList.remove('birds');$('talk').hidden=true}speakTo(o)}
+function endTalk(){$('talk').classList.remove('birds');if(!talkOrb)return;if(talkOrb.shooT)clearTimeout(talkOrb.shooT);talkOrb.shoo=false;talkOrb.state='return';talkOrb.cool=30;talkOrb=null;$('talk').hidden=true}
+function speakTo(o){const t=clock.elapsedTime;if(t-lineAt<.7)return;lineAt=t;const lp=LAND_POEMS[A.id];
+  if(!lp){floatLine(o,CAPTIONS[(Math.random()*CAPTIONS.length)|0]);o.shoo=true;o.shooT=setTimeout(()=>showShoo(o),2500);return}
+  A.verse=A.verse||0;A.line=A.line||0;const L=verseLines(lp,A.verse),line=L[A.line];
+  const w=magpieSample(Math.min(18,line.length*.4),o.R);o.speakUntil=t+Math.max(1.2,w);window._duckUntil=performance.now()+Math.max(1.2,w)*1000;
+  floatLine(o,line,A.line===0?'Barcroft Boake \u00b7 '+lp.t:'');A.line++;
+  if(A.line>=L.length){A.line=0;A.verse=(A.verse+1)%lp.s.length;o.shoo=true;o.shooT=setTimeout(()=>showShoo(o),Math.min(8,3.4+line.length*.055)*550)}}
+function showShoo(o){if(talkOrb!==o||!$('talk').hidden)return;$('tkName').textContent='The sphere';$('tkLog').innerHTML='';
+  addLog('orb',SHOO[Math.random()*SHOO.length|0]);$('tkLog').lastChild.classList.add('new');$('talk').hidden=false;
+  if(A.sites.every(q=>found.has(A.id+':'+q.id)))offerNext()}
 function offerNext(){const nx=AREAS[(AREAS.indexOf(A)+1)%AREAS.length],box=document.createElement('div');box.className='tkOffer';
   box.innerHTML='<span></span><div class="mlRow"><button type="button" class="primary">Go</button><button type="button">Stay a while</button></div>';
   box.firstChild.textContent='Its eyes drift past you, towards '+nx.name+'. It seems to be asking if you want to go.';
@@ -2741,7 +2759,7 @@ function frameBody(){
     if(P.y<=floor||(P.ground&&P.y-floor<.25&&P.vy<=groundVy+.5)){if(!P.ground&&P.vy<-9)P.bob+=1.6;P.y=floor;P.vy=swim?0:groundVy;P.ground=true}else P.ground=false}
   const dying=bongDeathStep(t);
   camera.position.set(P.x,P.y+(dying?0:P.ground&&!swim?Math.sin(P.bob)*.06:swim?Math.sin(t*1.7)*.05:0),P.z);camera.rotation.set(P.pitch,P.yaw,0);sky.position.copy(camera.position);
-  camPos.copy(camera.position);
+  camPos.copy(camera.position);camera.updateMatrixWorld();floatsUpdate(t);
 
   for(const f of A.anims){try{f(t,camPos,dt)}catch(e){reportErr(e,'animation')}}
   for(const s of A.smokes)s.parts.forEach((sp,i)=>{const life=(t*s.speed+i/s.parts.length)%1;sp.position.set(s.x+life*life*s.rise*.4,s.y+life*s.rise,s.z+Math.sin(life*5+i)*.6*s.size);
